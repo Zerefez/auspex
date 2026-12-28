@@ -11,7 +11,10 @@ mod section;
 mod sensor;
 
 #[cfg(windows)]
-pub use monitor::GpuMonitor;
+pub use card::Kind;
+#[cfg(windows)]
+pub use monitor::{has_second, GpuMonitor};
+pub use section::BuiltInGpu;
 #[cfg(windows)]
 pub use sensor::GpuSensor;
 
@@ -27,7 +30,10 @@ pub struct GpuReading {
     pub load: Option<f64>,
     pub watts: Option<f64>,
     pub max_watts: Option<f64>,
+    pub megahertz: Option<f64>,
     pub memory_gib: Option<f64>,
+    /// Its own memory. Built-in graphics mostly uses that of the PC.
+    pub memory_total_gib: Option<f64>,
     pub fan_rpm: Option<f64>,
     pub fan_percent: Option<f64>,
     pub history: Vec<Sample>,

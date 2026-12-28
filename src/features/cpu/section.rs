@@ -2,7 +2,7 @@ use super::CpuReading;
 use crate::design_system::components::{Gauge, Stat};
 use crate::design_system::Canvas;
 use crate::features::cell::alert_for;
-use crate::features::format::number;
+use crate::features::format::{clock, number};
 use crate::features::{Cell, Section};
 
 impl Section for CpuReading {
@@ -22,7 +22,7 @@ impl Section for CpuReading {
             stats: [
                 Stat { name: "Load", value: number(self.load, 0, "%") },
                 Stat { name: "Power", value: number(self.watts, 0, " W") },
-                Stat { name: "Clock", value: number(self.megahertz.map(|m| m / 1000.0), 1, " GHz") },
+                clock(self.megahertz),
             ],
             history: &self.history,
             tone: self.tone,

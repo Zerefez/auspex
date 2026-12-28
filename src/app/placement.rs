@@ -29,6 +29,11 @@ pub struct Placement {
 }
 
 impl Area {
+    /// The display scaling, or less if something of this height would not fit.
+    pub fn fit(&self, scale: f32, height: f32) -> f32 {
+        scale.min((self.bottom - self.top) as f32 / height.max(1.0))
+    }
+
     pub fn place(&self, spot: Spot, picture: (i32, i32), visible: i32) -> Placement {
         let lowest = (self.bottom - picture.1).max(self.top);
         let wanted = spot.top.unwrap_or_else(|| self.y_at(spot.height) - picture.1 / 2);
@@ -83,6 +88,16 @@ mod tests {
         assert_eq!(SCREEN.place(at(Side::Right, 1.0), (340, 694), 340).y, 746);
         let small = Area { bottom: 600, ..SCREEN };
         assert_eq!(small.place(at(Side::Right, 0.5), (340, 694), 340).y, 0);
+    }
+
+    #[test]
+    fn small_screens_get_a_smaller_widget() {
+        let screen = |bottom| Area { bottom, ..SCREEN };
+        assert_eq!(screen(1392).fit(1.0, 772.0), 1.0);
+        // Laptops, less the taskbar: 1366x768 at 100 %, and 1920x1080 at 150 %.
+        assert_eq!((screen(720).fit(1.0, 772.0) * 772.0).round(), 720.0);
+        assert_eq!((screen(1008).fit(1.5, 772.0) * 772.0).round(), 1008.0);
+        assert_eq!(screen(1008).fit(1.5, 0.0), 1.5);
     }
 
     #[test]

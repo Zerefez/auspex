@@ -1,4 +1,4 @@
-use crate::design_system::{Side, Theme};
+use crate::design_system::{Side, Theme, Zoom};
 use crate::widget::{Reading, Shown};
 use std::path::Path;
 
@@ -9,6 +9,7 @@ pub struct Settings {
     pub height: f32,
     pub over_full_screen: bool,
     pub theme: Theme,
+    pub zoom: Zoom,
     pub shown: Shown,
     /// Whether the user has been asked to install the driver. Asked only once.
     pub driver_offered: bool,
@@ -21,6 +22,7 @@ impl Default for Settings {
             height: 0.5,
             over_full_screen: false,
             theme: Theme::default(),
+            zoom: Zoom::default(),
             shown: Shown::default(),
             driver_offered: false,
         }
@@ -50,9 +52,14 @@ impl Settings {
                 ("over_full_screen", v) => s.over_full_screen = v == "true",
                 ("driver_offered", v) => s.driver_offered = v == "true",
                 ("theme", v) => s.theme = named(&Theme::ALL, Theme::name, v).unwrap_or(s.theme),
+                ("size", v) => s.zoom = named(&Zoom::ALL, Zoom::name, v).unwrap_or(s.zoom),
                 ("hide", v) => {
                     let names = v.split(',').filter_map(|name| named(&Reading::ALL, Reading::name, name.trim()));
                     s.shown = names.fold(s.shown, |shown, r| if shown.has(r) { shown.toggled(r) } else { shown });
+                }
+                ("show", v) => {
+                    let names = v.split(',').filter_map(|name| named(&Reading::ALL, Reading::name, name.trim()));
+                    s.shown = names.fold(s.shown, |shown, r| if shown.has(r) { shown } else { shown.toggled(r) });
                 }
                 _ => {}
             }
@@ -62,13 +69,19 @@ impl Settings {
 
     fn to_text(&self) -> String {
         let side = if self.side == Side::Left { "left" } else { "right" };
-        let hidden: Vec<_> = Reading::ALL.into_iter().filter(|r| !self.shown.has(*r)).map(Reading::name).collect();
+        // Only what differs from the default, so a later version can add readings.
+        let changed = |to: bool| {
+            let readings = Reading::ALL.into_iter().filter(|r| self.shown.has(*r) == to && r.by_default() != to);
+            readings.map(Reading::name).collect::<Vec<_>>().join(", ")
+        };
         format!(
-            "side = {side}\nheight = {}\nover_full_screen = {}\ntheme = {}\nhide = {}\ndriver_offered = {}\n",
+            "side = {side}\nheight = {}\nover_full_screen = {}\ntheme = {}\nsize = {}\nhide = {}\nshow = {}\ndriver_offered = {}\n",
             self.height,
             self.over_full_screen,
             self.theme.name(),
-            hidden.join(", "),
+            self.zoom.name(),
+            changed(false),
+            changed(true),
             self.driver_offered
         )
     }
@@ -84,12 +97,13 @@ mod tests {
 
     #[test]
     fn survives_a_round_trip() {
-        let shown = Shown::default().toggled(Reading::Fans).toggled(Reading::Memory);
+        let shown = Shown::default().toggled(Reading::Fans).toggled(Reading::Memory).toggled(Reading::BuiltInGpu);
         let s = Settings {
             side: Side::Left,
             height: 0.25,
             over_full_screen: true,
             theme: Theme::Light,
+            zoom: Zoom::Large,
             shown,
             driver_offered: true,
         };
@@ -100,7 +114,7 @@ mod tests {
     fn ignores_nonsense() {
         assert_eq!(Settings::parse("height = 7\nside = up\nhello"), Settings::default());
         assert_eq!(Settings::parse("height = NaN"), Settings::default());
-        assert_eq!(Settings::parse("theme = pink\nhide = Disk, , cpu"), Settings::default());
+        assert_eq!(Settings::parse("theme = pink\nsize = huge\nhide = Disk, , cpu"), Settings::default());
     }
 
     #[test]

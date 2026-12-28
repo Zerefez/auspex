@@ -257,6 +257,9 @@ impl App {
         }
         if id == AWAY.0 && !inside {
             self.controller.act(Action::MovedAway);
+        } else if id == AWAY.0 && !self.mouse_inside {
+            // It rests on a clear part next to the curves. Windows won't say when it leaves.
+            unsafe { SetTimer(window, AWAY.0, AWAY.1, None) };
         }
     }
 }

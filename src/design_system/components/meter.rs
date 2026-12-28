@@ -16,20 +16,22 @@ pub fn meter(c: &mut Canvas, x: f32, y: f32, width: f32, fill: f32, track: Color
     }
 }
 
-/// A row of ticks across the panel; the last filled one carries the mark colour.
-pub fn ticks(c: &mut Canvas, y: f32, fill: f32, p: &Palette) {
-    const COUNT: usize = 32;
+/// A row of ticks; the last filled one carries the mark colour.
+pub fn ticks(c: &mut Canvas, x: f32, y: f32, width: f32, fill: f32, p: &Palette) {
+    const STEP: f32 = 9.5;
     const WIDTH: f32 = 6.0;
     const HEIGHT: f32 = 16.0;
-    let step = (size::CONTENT - WIDTH) / (COUNT - 1) as f32;
-    let filled = (fill * COUNT as f32).round() as usize;
-    for i in 0..COUNT {
+    let gaps = ((width - WIDTH) / STEP).round();
+    let step = (width - WIDTH) / gaps;
+    let count = gaps as usize + 1;
+    let filled = (fill * count as f32).round() as usize;
+    for i in 0..count {
         let ink = match (i + 1).cmp(&filled) {
             std::cmp::Ordering::Less => p.ink,
             std::cmp::Ordering::Equal => p.mark,
             std::cmp::Ordering::Greater => p.track,
         };
-        c.rect(size::MARGIN + i as f32 * step, y, WIDTH, HEIGHT, ink);
+        c.rect(x + i as f32 * step, y, WIDTH, HEIGHT, ink);
     }
 }
 

@@ -1,4 +1,5 @@
 use super::placement::Placement;
+use crate::design_system::Side;
 use std::ptr::null_mut;
 use tiny_skia::Pixmap;
 use windows_sys::Win32::Foundation::{HWND, POINT, SIZE};
@@ -57,6 +58,29 @@ impl Surface {
             *to = pixel;
         }
         changed
+    }
+
+    /// Fills this with one moment of `whole` sliding out of the screen edge, `visible` pixels
+    /// wide. The body moves, while the first and last `flare` rows, which hold the curves
+    /// into the edge, stay where they are.
+    pub fn fill_with_slide(&mut self, whole: &Surface, side: Side, flare: i32, visible: i32) {
+        if self.size != whole.size {
+            return;
+        }
+        let (width, height) = (self.size.0 as usize, self.size.1 as usize);
+        let (flare, visible) = (flare as usize, (visible as usize).min(width));
+        let length = width * height * 4;
+        // SAFETY: both bitmaps have this many bytes, and they are not the same one.
+        let (to, from) = unsafe {
+            (std::slice::from_raw_parts_mut(self.pixels, length), std::slice::from_raw_parts(whole.pixels, length))
+        };
+        let rows = to.chunks_exact_mut(width * 4).zip(from.chunks_exact(width * 4)).enumerate();
+        for (y, (to, from)) in rows {
+            let is_curve = y < flare || y >= height - flare;
+            // On the right edge the body comes in with its left side first.
+            let start = if is_curve == (side == Side::Right) { width - visible } else { 0 };
+            to[..visible * 4].copy_from_slice(&from[start * 4..(start + visible) * 4]);
+        }
     }
 
     pub fn show(&self, window: HWND, at: Placement, visible_width: i32) {

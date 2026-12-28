@@ -1,7 +1,7 @@
 use crate::features::cpu::{self, CpuMonitor};
 use crate::features::driver;
 use crate::features::fans::{BoardFans, FanMonitor};
-use crate::features::gpu::GpuMonitor;
+use crate::features::gpu::{self, GpuMonitor, GpuReading, Kind};
 use crate::features::memory::MemoryMonitor;
 use crate::platform::{process, thread};
 use crate::widget::{Problem, Snapshot, View};
@@ -23,13 +23,20 @@ const TRIES_AFTER_INSTALL: u32 = 15;
 /// reads everything at once.
 const COMPLETE_WHEN_HIDDEN: u32 = 3;
 
+/// What the user looks at now, which decides what to read and how often.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub struct Wanted {
+    pub view: View,
+    pub built_in_gpu: bool,
+}
+
 /// Reads the sensors on its own thread, so a slow reading never holds up the window.
 pub struct Sampler(Arc<Shared>);
 
 #[derive(Default)]
 struct Shared {
-    view: Mutex<View>,
-    view_changed: Condvar,
+    wanted: Mutex<Wanted>,
+    wanted_changed: Condvar,
     latest: Mutex<Snapshot>,
 }
 
@@ -55,9 +62,9 @@ impl Sampler {
     }
 
     /// Read more often when more is shown, starting now.
-    pub fn show(&self, view: View) {
-        *lock(&self.0.view) = view;
-        self.0.view_changed.notify_one();
+    pub fn want(&self, wanted: Wanted) {
+        *lock(&self.0.wanted) = wanted;
+        self.0.wanted_changed.notify_one();
     }
 }
 
@@ -65,27 +72,29 @@ impl Shared {
     fn run(&self, on_reading: impl Fn()) {
         thread::go_first();
         let mut sensors = Sensors::open();
-        sensors.read(View::Hidden);
+        sensors.read(Wanted::default());
         process::trim_memory();
         let mut readings = 0u64;
         loop {
             std::thread::sleep(SHORTEST_GAP);
-            let view = *lock(&self.view);
-            *lock(&self.latest) = sensors.read(view);
+            let wanted = *lock(&self.wanted);
+            // Not in one step, or the window would wait for the sensors.
+            let snapshot = sensors.read(wanted);
+            *lock(&self.latest) = snapshot;
             on_reading();
             readings += 1;
             if readings == SETTLED {
                 process::trim_memory();
             }
-            self.wait(view);
+            self.wait(wanted);
         }
     }
 
-    /// Until the next reading is due, or sooner if the view changes.
-    fn wait(&self, view: View) {
-        let unchanged = |now: &mut View| *now == view;
-        let time = interval(view) - SHORTEST_GAP;
-        drop(self.view_changed.wait_timeout_while(lock(&self.view), time, unchanged));
+    /// Until the next reading is due, or sooner if something else is wanted.
+    fn wait(&self, wanted: Wanted) {
+        let unchanged = |now: &mut Wanted| *now == wanted;
+        let time = interval(wanted.view) - SHORTEST_GAP;
+        drop(self.wanted_changed.wait_timeout_while(lock(&self.wanted), time, unchanged));
     }
 }
 
@@ -94,6 +103,9 @@ struct Sensors {
     tries_left: u32,
     cpu: CpuMonitor,
     gpu: GpuMonitor,
+    has_built_in_gpu: bool,
+    /// Only open while the user wants to see it.
+    built_in_gpu: Option<GpuMonitor>,
     memory: MemoryMonitor,
     fans: FanMonitor,
     speeds: BoardFans,
@@ -107,7 +119,9 @@ impl Sensors {
             tries_left: 0,
             cpu: CpuMonitor::open(),
             fans: FanMonitor::open(),
-            gpu: GpuMonitor::open(),
+            gpu: GpuMonitor::open(Kind::Main),
+            has_built_in_gpu: gpu::has_second(),
+            built_in_gpu: None,
             memory: MemoryMonitor::default(),
             speeds: BoardFans::default(),
             readings: 0,
@@ -140,7 +154,16 @@ impl Sensors {
         }
     }
 
-    fn read(&mut self, view: View) -> Snapshot {
+    fn read_built_in_gpu(&mut self, wanted: bool, with_load: bool) -> GpuReading {
+        if !(wanted && self.has_built_in_gpu) {
+            self.built_in_gpu = None;
+            return GpuReading::default();
+        }
+        self.built_in_gpu.get_or_insert_with(|| GpuMonitor::open(Kind::BuiltIn)).read(with_load, false)
+    }
+
+    fn read(&mut self, wanted: Wanted) -> Snapshot {
+        let view = wanted.view;
         self.look_for_driver();
         let complete = view != View::Hidden || self.readings.is_multiple_of(COMPLETE_WHEN_HIDDEN);
         if complete {
@@ -149,7 +172,9 @@ impl Sensors {
         self.readings = self.readings.wrapping_add(1);
         Snapshot {
             cpu: self.cpu.read(view != View::Hidden),
-            gpu: self.gpu.read(complete),
+            gpu: self.gpu.read(complete, view != View::Hidden),
+            has_built_in_gpu: self.has_built_in_gpu,
+            built_in_gpu: self.read_built_in_gpu(wanted.built_in_gpu, complete),
             memory: self.memory.read(),
             fans: self.speeds.clone(),
             problem: self.problem(),

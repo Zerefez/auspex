@@ -17,7 +17,6 @@ pub enum Side {
 pub struct Canvas {
     pixels: Pixmap,
     scale: f32,
-    width: f32,
     height: f32,
     colors: &'static Colors,
 }
@@ -32,7 +31,7 @@ impl Canvas {
     pub fn new(width: f32, height: f32, scale: f32, theme: Theme) -> Self {
         let whole = |v: f32| ((v * scale).round() as u32).max(1);
         let pixels = Pixmap::new(whole(width), whole(height)).expect("the size is never zero");
-        Canvas { pixels, scale, width, height, colors: theme.colors() }
+        Canvas { pixels, scale, height, colors: theme.colors() }
     }
 
     /// The colours to draw this picture with.
@@ -48,16 +47,21 @@ impl Canvas {
         Transform::from_scale(self.scale, self.scale)
     }
 
-    /// Snapped to whole pixels, so edges stay sharp at any scaling.
+    /// Snapped to whole pixels, so edges stay sharp at any scaling. A thin line keeps at
+    /// least one pixel, or it would be missing at some places when things are small.
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, c: Color) {
         let snap = |v: f32| (v * self.scale).round();
-        if let Some(rect) = Rect::from_ltrb(snap(x), snap(y), snap(x + w), snap(y + h)) {
+        let end = |from: f32, length: f32| match snap(from + length) {
+            end if length > 0.0 => end.max(snap(from) + 1.0),
+            end => end,
+        };
+        if let Some(rect) = Rect::from_ltrb(snap(x), snap(y), end(x, w), end(y, h)) {
             self.pixels.fill_rect(rect, &paint(c, 1.0), Transform::identity(), None);
         }
     }
 
     pub fn round_rect(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32, c: Color) {
-        if let Some(path) = round_path(x, y, w, h, [radius; 4]) {
+        if let Some(path) = round_path(x, y, w, h, radius) {
             self.fill(&path, c, 1.0);
         }
     }
@@ -123,52 +127,114 @@ impl Canvas {
         }
     }
 
-    /// Rounds the corners that face the desktop and adds a hairline, so the panel
-    /// keeps an edge on a dark wallpaper.
-    pub fn frame(&mut self, side: Side) {
-        let r = size::RADIUS;
-        let corners = if side == Side::Right { [r, 0.0, 0.0, r] } else { [0.0, r, r, 0.0] };
-        self.clip(corners);
-        self.outline(side, corners);
-    }
+    /// Turns the picture into a panel that grows out of the screen edge like a notch: round
+    /// corners towards the desktop, and curves above and below that run into the edge. They
+    /// make the picture `size::FLARE` taller at either end. A hairline keeps the shape
+    /// visible on a dark wallpaper.
+    pub fn into_panel(self, side: Side) -> Pixmap {
+        let (width, body) = (self.pixels.width(), self.pixels.height());
+        let whole = ((self.height + 2.0 * size::FLARE) * self.scale).round() as u32;
+        let above = whole.saturating_sub(body) / 2;
+        let mut panel = Pixmap::new(width, whole.max(body)).expect("the size is never zero");
+        let line = (size::HAIRLINE * self.scale).ceil() as u32;
 
-    fn clip(&mut self, corners: [f32; 4]) {
-        let mask = Mask::new(self.pixels.width(), self.pixels.height());
-        let path = round_path(0.0, 0.0, self.width, self.height, corners);
-        if let (Some(mut mask), Some(path)) = (mask, path) {
-            mask.fill_path(&path, FillRule::Winding, true, self.to_screen());
-            self.pixels.apply_mask(&mask);
+        // The curves continue the first and the last block, without the line above the first.
+        let row = |y: u32| (y.min(body - 1) * width) as usize..((y.min(body - 1) + 1) * width) as usize;
+        let from = self.pixels.pixels();
+        for (y, to) in panel.pixels_mut().chunks_exact_mut(width as usize).enumerate() {
+            let inside = (y as u32).saturating_sub(above).max(line);
+            to.copy_from_slice(&from[row(inside)]);
         }
-    }
 
-    /// One screen pixel wide. The side on the screen edge is pushed out of view.
-    fn outline(&mut self, side: Side, corners: [f32; 4]) {
-        const OUTSIDE: f32 = 2.0;
+        let edges = |inset: f32| {
+            let design = |pixels: u32| pixels as f32 / self.scale;
+            notch(side, design(width), [design(above), design(above + body), design(panel.height())], inset)
+        };
         let half = 0.5 / self.scale;
-        let left = if side == Side::Right { half } else { -OUTSIDE };
-        let width = self.width + OUTSIDE - half;
-        if let Some(path) = round_path(left, half, width, self.height - 2.0 * half, corners) {
-            let stroke = Stroke { width: 2.0 * half, ..Default::default() };
-            self.pixels.stroke_path(&path, &paint(self.colors.ink, 0.14), &stroke, self.to_screen(), None);
+        let (shape, outline) = (edges(0.0), edges(half));
+        if let (Some(mut mask), Some(shape)) = (Mask::new(panel.width(), panel.height()), shape) {
+            mask.fill_path(&shape, FillRule::Winding, true, self.to_screen());
+            panel.apply_mask(&mask);
         }
+        if let Some(outline) = outline {
+            let stroke = Stroke { width: 2.0 * half, ..Default::default() };
+            panel.stroke_path(&outline, &paint(self.colors.ink, 0.14), &stroke, self.to_screen(), None);
+        }
+        panel
     }
 }
 
-/// Corner radii go clockwise from the top left.
-fn round_path(x: f32, y: f32, w: f32, h: f32, [tl, tr, br, bl]: [f32; 4]) -> Option<Path> {
-    // Distance from the corner to the curve's control point, for a circular arc.
-    const K: f32 = 0.447_715;
+/// Distance from a corner to a curve's control point, as a part of the radius, for a
+/// circular arc.
+const K: f32 = 0.447_715;
+
+/// The edge of a panel, from the screen edge around and back, `inset` further inside. The
+/// body lies between `top` and `bottom`, and the curves reach from 0 to `end`.
+fn notch(side: Side, width: f32, [top, bottom, end]: [f32; 3], inset: f32) -> Option<Path> {
+    let x = |x: f32| if side == Side::Right { x } else { width - x };
+    let (left, right, r) = (inset, width + inset, size::RADIUS - inset);
+    let (above, below) = (top + inset, end - bottom + inset);
+    let (top, bottom) = (top + inset, bottom - inset);
+    let mut p = PathBuilder::new();
+    p.move_to(x(right), 0.0);
+    p.cubic_to(x(right), above * (1.0 - K), x(right - above * K), top, x(right - above), top);
+    p.line_to(x(left + r), top);
+    p.cubic_to(x(left + r * K), top, x(left), top + r * K, x(left), top + r);
+    p.line_to(x(left), bottom - r);
+    p.cubic_to(x(left), bottom - r * K, x(left + r * K), bottom, x(left + r), bottom);
+    p.line_to(x(right - below), bottom);
+    p.cubic_to(x(right - below * K), bottom, x(right), end - below * (1.0 - K), x(right), end);
+    p.finish()
+}
+
+fn round_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
     let (right, bottom) = (x + w, y + h);
     let mut p = PathBuilder::new();
-    p.move_to(x + tl, y);
-    p.line_to(right - tr, y);
-    p.cubic_to(right - tr * K, y, right, y + tr * K, right, y + tr);
-    p.line_to(right, bottom - br);
-    p.cubic_to(right, bottom - br * K, right - br * K, bottom, right - br, bottom);
-    p.line_to(x + bl, bottom);
-    p.cubic_to(x + bl * K, bottom, x, bottom - bl * K, x, bottom - bl);
-    p.line_to(x, y + tl);
-    p.cubic_to(x, y + tl * K, x + tl * K, y, x + tl, y);
+    p.move_to(x + r, y);
+    p.line_to(right - r, y);
+    p.cubic_to(right - r * K, y, right, y + r * K, right, y + r);
+    p.line_to(right, bottom - r);
+    p.cubic_to(right, bottom - r * K, right - r * K, bottom, right - r, bottom);
+    p.line_to(x + r, bottom);
+    p.cubic_to(x + r * K, bottom, x, bottom - r * K, x, bottom - r);
+    p.line_to(x, y + r);
+    p.cubic_to(x, y + r * K, x + r * K, y, x + r, y);
     p.close();
     p.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn thin_lines_never_disappear() {
+        for place in 0..20 {
+            let mut c = Canvas::new(10.0, 30.0, 0.6, Theme::Dark);
+            c.rect(0.0, place as f32, 10.0, 1.0, Color(0xFF, 0xFF, 0xFF));
+            c.rect(0.0, 25.0, 0.0, 2.0, Color(0xFF, 0xFF, 0xFF));
+            let drawn = c.into_pixels().pixels().iter().filter(|pixel| pixel.alpha() > 0).count();
+            assert_eq!(drawn, 6, "a line at {place} is one pixel high, and one without a width is not there");
+        }
+    }
+
+    #[test]
+    fn a_panel_curves_out_of_the_screen_edge() {
+        for (side, edge, desktop) in [(Side::Right, 99, 0), (Side::Left, 0, 99)] {
+            let mut c = Canvas::new(100.0, 200.0, 1.0, Theme::Dark);
+            c.rect(0.0, 0.0, 100.0, 200.0, Color(0, 0, 0));
+            let panel = c.into_panel(side);
+            let flare = size::FLARE as u32;
+            assert_eq!(panel.height(), 200 + 2 * flare);
+            let solid = |x, y| panel.pixel(x, y).is_some_and(|pixel| pixel.alpha() > 200);
+            for from_end in [flare / 2, flare - 2] {
+                for y in [from_end, panel.height() - 1 - from_end] {
+                    assert!(solid(edge, y), "{side:?}: the curve is there at the edge, at {y}");
+                    assert!(!solid(50, y), "{side:?}: and only there, at {y}");
+                }
+            }
+            assert!(!solid(desktop, flare + 1), "{side:?}: the other corners are round");
+            assert!(solid(desktop, 100 + flare));
+        }
+    }
 }

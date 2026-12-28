@@ -47,7 +47,7 @@ struct AdapterInfo {
     display: i32,
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub struct AmdReading {
     pub load: Option<f64>,
     pub watts: Option<f64>,

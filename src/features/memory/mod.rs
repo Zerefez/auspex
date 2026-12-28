@@ -2,6 +2,8 @@
 mod monitor;
 mod section;
 
+pub use section::Memory;
+
 #[cfg(windows)]
 pub use monitor::{read_memory, MemoryMonitor};
 

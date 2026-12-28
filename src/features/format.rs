@@ -1,9 +1,16 @@
 //! Numbers as text. A missing reading is always a dash, never a zero.
 
+use crate::design_system::components::Stat;
+
 pub const MISSING: &str = "–";
 
 pub fn number(value: Option<f64>, decimals: usize, unit: &str) -> String {
     value.map_or(MISSING.into(), |v| format!("{v:.decimals$}{unit}"))
+}
+
+/// A clock with its unit in the name, since the number alone is wide enough.
+pub fn clock(megahertz: Option<f64>) -> Stat {
+    Stat { name: "MHz", value: number(megahertz, 1, "") }
 }
 
 /// Rounded to tens, since the last digit only flickers.

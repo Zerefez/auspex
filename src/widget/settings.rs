@@ -1,15 +1,14 @@
 use super::header::{self, HEADER};
 use super::shown::Reading;
-use super::{Button, Style};
+use super::{Button, Snapshot, Style};
 use crate::design_system::components::{background, heading, on_push_button, push_button, segments, switch};
 use crate::design_system::tokens::{size, text};
-use crate::design_system::{Canvas, Theme, Tone};
+use crate::design_system::{Canvas, Theme, Tone, Zoom};
 use tiny_skia::Pixmap;
 
 const VERSION: &str = concat!("Version ", env!("CARGO_PKG_VERSION"));
 
 const RIGHT: f32 = size::PANEL_WIDTH - size::MARGIN;
-const THEMES_LEFT: f32 = RIGHT - Theme::ALL.len() as f32 * size::SEGMENT_WIDTH;
 
 const ROW: f32 = 40.0;
 const GROUP_TITLE: f32 = 42.0;
@@ -23,63 +22,93 @@ const fn group_height(rows: usize) -> f32 {
 const GENERAL: f32 = HEADER;
 const STARTUP_ROW: f32 = GENERAL + GROUP_TITLE;
 const THEME_ROW: f32 = STARTUP_ROW + ROW;
-const TELEMETRY: f32 = GENERAL + group_height(2);
-const ABOUT: f32 = TELEMETRY + group_height(Reading::ALL.len());
-const RESTART_MIDDLE: f32 = ABOUT + ABOUT_HEIGHT / 2.0;
-const HEIGHT: f32 = ABOUT + ABOUT_HEIGHT;
+const ZOOM_ROW: f32 = THEME_ROW + ROW;
+const TELEMETRY: f32 = GENERAL + group_height(3);
 
-/// Every reading with the top of its row.
-fn reading_rows() -> impl Iterator<Item = (Reading, f32)> {
-    let top = |i: usize| TELEMETRY + GROUP_TITLE + i as f32 * ROW;
-    Reading::ALL.into_iter().enumerate().map(move |(i, reading)| (reading, top(i)))
+/// Where a row of choices starts, so that it ends at `RIGHT`.
+const fn choices_left(count: usize) -> f32 {
+    RIGHT - count as f32 * size::SEGMENT_WIDTH
 }
 
-pub fn button_at(x: f32, y: f32) -> Option<Button> {
+fn choice_at<T: Copy>(all: &[T], x: f32) -> Option<T> {
+    let from_left = (x - choices_left(all.len())) / size::SEGMENT_WIDTH;
+    if from_left < 0.0 {
+        return None;
+    }
+    all.get(from_left as usize).copied()
+}
+
+/// Every reading that this PC has, with the top of its row.
+fn reading_rows(snapshot: &Snapshot) -> impl Iterator<Item = (Reading, f32)> + '_ {
+    let top = |i: usize| TELEMETRY + GROUP_TITLE + i as f32 * ROW;
+    let readings = Reading::ALL.into_iter().filter(|reading| snapshot.has(*reading));
+    readings.enumerate().map(move |(i, reading)| (reading, top(i)))
+}
+
+pub fn height(snapshot: &Snapshot) -> f32 {
+    about(snapshot) + ABOUT_HEIGHT
+}
+
+/// Where the last part starts, below the readings.
+fn about(snapshot: &Snapshot) -> f32 {
+    TELEMETRY + group_height(reading_rows(snapshot).count())
+}
+
+fn restart_middle(snapshot: &Snapshot) -> f32 {
+    about(snapshot) + ABOUT_HEIGHT / 2.0
+}
+
+pub fn button_at(snapshot: &Snapshot, x: f32, y: f32) -> Option<Button> {
     let in_row = |top: f32| (top..top + ROW).contains(&y);
     if in_row(STARTUP_ROW) {
         return Some(Button::StartWithWindows);
     }
     if in_row(THEME_ROW) {
-        let mut themes = Theme::ALL.into_iter().enumerate();
-        let left = |i: usize| THEMES_LEFT + i as f32 * size::SEGMENT_WIDTH;
-        return themes
-            .find(|(i, _)| (left(*i)..left(*i) + size::SEGMENT_WIDTH).contains(&x))
-            .map(|(_, theme)| Button::Theme(theme));
+        return choice_at(&Theme::ALL, x).map(Button::Theme);
     }
-    if on_push_button(RIGHT, RESTART_MIDDLE, x, y) {
+    if in_row(ZOOM_ROW) {
+        return choice_at(&Zoom::ALL, x).map(Button::Zoom);
+    }
+    if on_push_button(RIGHT, restart_middle(snapshot), x, y) {
         return Some(Button::Restart);
     }
-    reading_rows().find(|(_, top)| in_row(*top)).map(|(reading, _)| Button::Reading(reading))
+    reading_rows(snapshot).find(|(_, top)| in_row(*top)).map(|(reading, _)| Button::Reading(reading))
 }
 
-pub fn draw(style: Style) -> Pixmap {
-    let mut c = Canvas::new(size::PANEL_WIDTH, HEIGHT, style.scale, style.theme);
+pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
+    let about = about(snapshot);
+    let mut c = Canvas::new(size::PANEL_WIDTH, height(snapshot), style.scale, style.theme);
     header::draw_settings(&mut c, style);
 
-    group(&mut c, GENERAL, group_height(2), "General", "");
+    group(&mut c, GENERAL, group_height(3), "General", "");
     label(&mut c, STARTUP_ROW, "Start with Windows");
     switch(&mut c, RIGHT, STARTUP_ROW + ROW / 2.0, style.starts_with_windows, false);
-    label(&mut c, THEME_ROW, "Theme");
-    let picked = Theme::ALL.iter().position(|t| *t == style.theme).unwrap_or_default();
-    segments(&mut c, THEMES_LEFT, THEME_ROW + ROW / 2.0, &Theme::ALL.map(Theme::name), picked);
+    choices(&mut c, THEME_ROW, "Theme", &Theme::ALL, Theme::name, style.theme);
+    choices(&mut c, ZOOM_ROW, "Size", &Zoom::ALL, Zoom::name, style.zoom);
 
-    group(&mut c, TELEMETRY, ABOUT - TELEMETRY, "Telemetry", "Shown in the widget");
-    for (reading, top) in reading_rows() {
+    group(&mut c, TELEMETRY, about - TELEMETRY, "Telemetry", "Shown in the widget");
+    for (reading, top) in reading_rows(snapshot) {
         label(&mut c, top, reading.name());
         switch(&mut c, RIGHT, top + ROW / 2.0, style.shown.has(reading), style.shown.is_last(reading));
     }
 
-    let p = background(&mut c, ABOUT, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
-    c.text(size::MARGIN, ABOUT + 30.0, "Auspex", text::TITLE, p.ink);
-    c.text(size::MARGIN, ABOUT + 48.0, VERSION, text::CAPTION, p.muted);
-    push_button(&mut c, RIGHT, RESTART_MIDDLE, "Restart", false);
-    c.frame(style.side);
-    c.into_pixels()
+    let p = background(&mut c, about, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
+    c.text(size::MARGIN, about + 30.0, "Auspex", text::TITLE, p.ink);
+    c.text(size::MARGIN, about + 48.0, VERSION, text::CAPTION, p.muted);
+    push_button(&mut c, RIGHT, restart_middle(snapshot), "Restart", false);
+    c.into_panel(style.side)
 }
 
 fn group(c: &mut Canvas, y: f32, height: f32, title: &str, note: &str) {
     let p = background(c, y, size::PANEL_WIDTH, height, Tone::Cool);
     heading(c, y + 30.0, title, note, &p);
+}
+
+fn choices<T: Copy + PartialEq>(c: &mut Canvas, top: f32, title: &str, all: &[T], name: fn(T) -> &'static str, now: T) {
+    label(c, top, title);
+    let names: Vec<_> = all.iter().copied().map(name).collect();
+    let picked = all.iter().position(|choice| *choice == now).unwrap_or_default();
+    segments(c, choices_left(all.len()), top + ROW / 2.0, &names, picked);
 }
 
 fn label(c: &mut Canvas, top: f32, name: &str) {
@@ -93,19 +122,39 @@ mod tests {
 
     #[test]
     fn every_row_answers_in_its_middle() {
-        assert_eq!(button_at(100.0, STARTUP_ROW + 20.0), Some(Button::StartWithWindows));
-        assert_eq!(button_at(THEMES_LEFT + 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Dark)));
-        assert_eq!(button_at(RIGHT - 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Light)));
-        assert_eq!(button_at(RIGHT - 40.0, RESTART_MIDDLE), Some(Button::Restart));
-        for (reading, top) in reading_rows() {
-            assert_eq!(button_at(300.0, top + 20.0), Some(Button::Reading(reading)));
+        for has_built_in_gpu in [false, true] {
+            let s = Snapshot { has_built_in_gpu, ..Default::default() };
+            assert_eq!(button_at(&s, 100.0, STARTUP_ROW + 20.0), Some(Button::StartWithWindows));
+            assert_eq!(button_at(&s, choices_left(2) + 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Dark)));
+            assert_eq!(button_at(&s, RIGHT - 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Light)));
+            for (i, zoom) in Zoom::ALL.into_iter().enumerate() {
+                let middle = choices_left(3) + (i as f32 + 0.5) * size::SEGMENT_WIDTH;
+                assert_eq!(button_at(&s, middle, ZOOM_ROW + 20.0), Some(Button::Zoom(zoom)));
+            }
+            assert_eq!(button_at(&s, RIGHT - 40.0, restart_middle(&s)), Some(Button::Restart));
+            for (reading, top) in reading_rows(&s) {
+                assert_eq!(button_at(&s, 300.0, top + 20.0), Some(Button::Reading(reading)));
+            }
         }
     }
 
     #[test]
     fn nothing_happens_between_the_rows() {
-        assert_eq!(button_at(50.0, THEME_ROW + 20.0), None);
-        assert_eq!(button_at(300.0, TELEMETRY + 20.0), None);
-        assert_eq!(button_at(100.0, RESTART_MIDDLE), None);
+        let s = Snapshot::default();
+        assert_eq!(button_at(&s, 50.0, THEME_ROW + 20.0), None);
+        assert_eq!(button_at(&s, choices_left(3) - 1.0, ZOOM_ROW + 20.0), None);
+        assert_eq!(button_at(&s, RIGHT + 1.0, ZOOM_ROW + 20.0), None);
+        assert_eq!(button_at(&s, 300.0, TELEMETRY + 20.0), None);
+        assert_eq!(button_at(&s, 100.0, restart_middle(&s)), None);
+    }
+
+    #[test]
+    fn built_in_graphics_has_a_row_only_besides_a_separate_card() {
+        let listed = |has_built_in_gpu| {
+            let s = Snapshot { has_built_in_gpu, ..Default::default() };
+            let listed = reading_rows(&s).any(|(reading, _)| reading == Reading::BuiltInGpu);
+            listed
+        };
+        assert!(listed(true) && !listed(false));
     }
 }

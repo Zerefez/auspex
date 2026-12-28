@@ -82,10 +82,11 @@ mod tests {
     fn every_title_fits_beside_the_buttons() {
         let mut titles = vec![Problem::NoDriver.title(), Problem::NoCpuSensors.title(), Snapshot::default().status().1];
         for tone in [Tone::Warm, Tone::Hot] {
-            let mut each = [Snapshot::default(), Snapshot::default(), Snapshot::default()];
+            let mut each = [(); 4].map(|()| Snapshot::default());
             each[0].cpu.tone = tone;
             each[1].gpu.tone = tone;
             each[2].memory.tone = tone;
+            each[3].built_in_gpu.tone = tone;
             titles.extend(each.iter().map(|s| s.status().1));
         }
         for title in titles {

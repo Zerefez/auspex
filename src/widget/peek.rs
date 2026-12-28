@@ -1,4 +1,4 @@
-use super::{Snapshot, Style};
+use super::{Shown, Snapshot, Style};
 use crate::design_system::components::{background, meter};
 use crate::design_system::tokens::{size, text};
 use crate::design_system::Canvas;
@@ -6,15 +6,18 @@ use crate::features::format::MISSING;
 use crate::features::Cell;
 use tiny_skia::Pixmap;
 
+pub fn height(snapshot: &Snapshot, shown: Shown) -> f32 {
+    snapshot.cells(shown).len() as f32 * size::RAIL_CELL
+}
+
 /// A narrow rail with one number per feature.
 pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
     let cells = snapshot.cells(style.shown);
-    let mut c = Canvas::new(size::RAIL_WIDTH, cells.len() as f32 * size::RAIL_CELL, style.scale, style.theme);
+    let mut c = Canvas::new(size::RAIL_WIDTH, height(snapshot, style.shown), style.scale, style.theme);
     for (i, cell) in cells.iter().enumerate() {
         draw_cell(&mut c, i as f32 * size::RAIL_CELL, cell);
     }
-    c.frame(style.side);
-    c.into_pixels()
+    c.into_panel(style.side)
 }
 
 fn draw_cell(c: &mut Canvas, y: f32, cell: &Cell) {

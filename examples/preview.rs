@@ -1,7 +1,7 @@
 //! Saves every state as a PNG, with sample values: cargo run --example preview -- <folder>
 
 use auspex::design_system::components::Sample;
-use auspex::design_system::{Side, Theme, Tone};
+use auspex::design_system::{Side, Theme, Tone, Zoom};
 use auspex::features::cpu::CpuReading;
 use auspex::features::fans::BoardFans;
 use auspex::features::gpu::GpuReading;
@@ -31,10 +31,22 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
             load: Some(3.0 + 95.0 * busy),
             watts: Some(35.0 + 205.0 * busy),
             max_watts: Some(250.0),
+            megahertz: Some(922.5 + 1890.0 * busy),
             memory_gib: Some(2.6 + 8.0 * busy),
+            memory_total_gib: Some(11.7),
             fan_rpm: Some(1900.0 * busy),
             fan_percent: Some(70.0 * busy),
             history: history(gpu.0),
+            tone: gpu.1,
+            ..Default::default()
+        },
+        has_built_in_gpu: true,
+        built_in_gpu: GpuReading {
+            name: "Radeon Graphics".into(),
+            built_in: true,
+            celsius: Some(cpu.0 - 8.0),
+            load: Some(30.0 * busy),
+            watts: Some(3.0 + 20.0 * busy),
             tone: gpu.1,
             ..Default::default()
         },
@@ -72,8 +84,10 @@ fn main() {
         ("nofandriver", no_fan_driver),
     ];
     let few = Shown::default().toggled(Reading::Gpu).toggled(Reading::Fans);
-    let one = Reading::ALL[..4].iter().copied().fold(Shown::default(), Shown::toggled);
-    let choices = [("all", Shown::default()), ("few", few), ("one", one)];
+    let one = [Reading::Cpu, Reading::Gpu, Reading::Fans, Reading::Memory].into_iter();
+    let one = one.fold(Shown::default(), Shown::toggled);
+    let both = Shown::default().toggled(Reading::BuiltInGpu);
+    let choices = [("all", Shown::default()), ("few", few), ("one", one), ("igpu", both)];
     for (name, snapshot) in &states {
         for view in [View::Hidden, View::Peek, View::Open, View::Settings] {
             for (side, scale) in [(Side::Right, 1.0), (Side::Left, 1.0), (Side::Right, 1.5)] {
@@ -82,9 +96,10 @@ fn main() {
                         let flag = *name == "warm";
                         let style = Style {
                             side,
-                            scale,
+                            scale: if view == View::Hidden { scale } else { scale * Zoom::default().factor() },
                             pinned: flag,
                             theme,
+                            zoom: Zoom::default(),
                             shown,
                             starts_with_windows: flag,
                             installing: *name == "missing",

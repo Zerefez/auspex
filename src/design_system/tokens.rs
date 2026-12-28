@@ -83,6 +83,35 @@ pub const CHROME: [(f32, Color); 5] = [
     (1.0, Color(0xf4, 0xf4, 0xf8)),
 ];
 
+/// How big everything but the strip is drawn. The sizes below are before this.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Zoom {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl Zoom {
+    pub const ALL: [Zoom; 3] = [Zoom::Small, Zoom::Medium, Zoom::Large];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Zoom::Small => "Small",
+            Zoom::Medium => "Medium",
+            Zoom::Large => "Large",
+        }
+    }
+
+    pub fn factor(self) -> f32 {
+        match self {
+            Zoom::Small => 0.7,
+            Zoom::Medium => 0.8,
+            Zoom::Large => 0.9,
+        }
+    }
+}
+
 pub mod size {
     pub const STRIP_WIDTH: f32 = 3.0;
     pub const STRIP_WIDTH_HOT: f32 = 5.0;
@@ -95,11 +124,13 @@ pub mod size {
     pub const PANEL_HEADER: f32 = 56.0;
     pub const MARGIN: f32 = 20.0;
     pub const CONTENT: f32 = PANEL_WIDTH - 2.0 * MARGIN;
-    pub const RADIUS: f32 = 18.0;
+    pub const RADIUS: f32 = 22.0;
+    /// How far the panel curves outward where it meets the screen edge, like a notch.
+    pub const FLARE: f32 = 22.0;
     pub const BUTTON: f32 = 44.0;
     pub const METER: f32 = 3.0;
     pub const HAIRLINE: f32 = 1.0;
-    pub const SEGMENT_WIDTH: f32 = 60.0;
+    pub const SEGMENT_WIDTH: f32 = 68.0;
     pub const SEGMENT_HEIGHT: f32 = 28.0;
 }
 

@@ -10,7 +10,7 @@ It is one file, with nothing to install beforehand. It asks for administrator ri
 |---|---|
 | CPU load, RAM | Every PC |
 | CPU temperature, power, clock | AMD Ryzen and Intel Core, with PawnIO |
-| GPU | NVIDIA, AMD and Intel. With several, the one with the most memory of its own. Intel gives no power, and built-in Intel graphics often no temperature |
+| GPU | NVIDIA, AMD and Intel. With several, the separate one with the most memory. Its own memory (VRAM) is shown beside the RAM. Built-in graphics besides it (iGPU) can be turned on in Settings; its power is part of the CPU's. Intel gives no power, and built-in Intel graphics often no temperature |
 | CPU fan and pump | Many Nuvoton and ITE sensor chips, with PawnIO. The pump only on boards listed in `features/fans/board.rs` |
 | Whole system power | An estimate for desktop PCs: CPU and GPU, plus typical values for the other parts and the losses, without the screen. The values are in `features/power/mod.rs` |
 
@@ -21,15 +21,17 @@ HWiNFO and Fan Control are not needed.
 | Rest the mouse on the strip at the screen edge | See the main numbers |
 | Click | Open the full panel |
 | Click the pin | Keep the panel open |
-| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme, pick which readings to show, see the version, restart |
+| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme and a small, medium or large size, pick which readings to show, see the version, restart |
 | Drag up or down | Move the widget along the edge |
 | Right-click the widget or its icon by the clock | Open settings, change edge, start with Windows, restart, quit |
 
-The last reading can't be turned off. A reading that is off still warns in the panel's title when it runs hot.
+The last reading can't be turned off. A reading that is off still warns in the panel's title when it runs hot, except the iGPU, which is not read while it is off.
 
-Colour shows status: teal is normal, orange is warm, and a filled red block is too hot. The CPU turns orange at 76 °C and red at 89 °C, the GPU at 76 and 85 °C, and RAM at 80 and 92 %.
+Colour shows status: teal is normal, orange is warm, and a filled red block is too hot. The CPU turns orange at 76 °C and red at 89 °C, the GPU at 76 and 85 °C (built-in graphics at 76 and 89 °C), and RAM at 80 and 92 %.
 
 The widget disappears while a full-screen app is in front, so it can't slow a game down. The menu can turn that off.
+
+It follows the display scaling of Windows, and gets smaller if the screen is too low for it, as on some laptops.
 
 ## Structure
 

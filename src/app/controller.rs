@@ -1,15 +1,16 @@
 use super::placement::Spot;
 use super::press::Press;
-use super::sampler::Sampler;
+use super::sampler::{Sampler, Wanted};
 use super::settings::Settings;
 use super::stage::Stage;
 use super::state::{Action, State};
 use super::window::{DRIVER_DONE, RESTART};
-use crate::design_system::Side;
+use crate::design_system::tokens::size;
+use crate::design_system::{Side, Zoom};
 use crate::features::tray::{Checked, Choice};
 use crate::features::{driver, startup};
 use crate::platform::{paths, process, screen};
-use crate::widget::{self, button_at, Button, Style, View};
+use crate::widget::{self, button_at, Button, Reading, Snapshot, Style, View};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 use windows_sys::Win32::Foundation::HWND;
@@ -34,7 +35,7 @@ pub struct Controller {
 impl Controller {
     pub fn new(window: HWND, sampler: Sampler) -> Self {
         let settings_file = paths::local_app_data().unwrap_or_default().join("auspex").join("settings.txt");
-        Controller {
+        let controller = Controller {
             window,
             stage: Stage::new(window),
             sampler,
@@ -45,7 +46,14 @@ impl Controller {
             held_top: None,
             starts_with_windows: false,
             driver_setup: None,
-        }
+        };
+        controller.tell_sampler();
+        controller
+    }
+
+    fn tell_sampler(&self) {
+        let built_in_gpu = self.settings.shown.has(Reading::BuiltInGpu);
+        self.sampler.want(Wanted { view: self.state.view, built_in_gpu });
     }
 
     pub fn view(&self) -> View {
@@ -56,7 +64,7 @@ impl Controller {
         let before = self.state;
         self.state = before.after(action);
         if self.state.view != before.view {
-            self.sampler.show(self.state.view);
+            self.tell_sampler();
             if self.state.view == View::Settings {
                 self.starts_with_windows = startup::is_enabled();
             }
@@ -86,18 +94,29 @@ impl Controller {
         Spot { side: self.settings.side, height: self.settings.height, top: self.held_top }
     }
 
+    /// From design to screen pixels, for the page that is open now.
+    fn scale(&self, snapshot: &Snapshot) -> f32 {
+        let zoom = if self.state.view == View::Hidden { 1.0 } else { self.settings.zoom.factor() };
+        let height = widget::height(self.state.view, snapshot, self.settings.shown);
+        self.stage.area().fit(self.stage.scale() * zoom, height)
+    }
+
     fn draw(&mut self) -> bool {
+        let snapshot = self.sampler.latest();
         let style = Style {
             side: self.settings.side,
-            scale: self.stage.scale(),
+            scale: self.scale(&snapshot),
             pinned: self.state.pinned,
             theme: self.settings.theme,
+            zoom: self.settings.zoom,
             shown: self.settings.shown,
             starts_with_windows: self.starts_with_windows,
             installing: self.driver_setup.is_some(),
         };
-        let picture = widget::render(self.state.view, &self.sampler.latest(), style);
-        self.stage.load(&picture, self.state.view == View::Hidden)
+        let picture = widget::render(self.state.view, &snapshot, style);
+        let hidden = self.state.view == View::Hidden;
+        let flare = if hidden { 0.0 } else { size::FLARE * style.scale };
+        self.stage.load(&picture, flare.round() as i32, hidden)
     }
 
     /// Touches the screen only if the picture changed.
@@ -150,15 +169,16 @@ impl Controller {
     pub fn release(&mut self, x: i32, y: i32) -> std::io::Result<()> {
         let Some(press) = self.press.take() else { return Ok(()) };
         if press.was_click() {
-            let to_design = |v: i32| v as f32 / self.stage.scale();
-            self.click(button_at(self.state.view, self.sampler.latest().problem, to_design(x), to_design(y)))
+            let snapshot = self.sampler.latest();
+            let to_design = |v: i32| v as f32 / self.scale(&snapshot);
+            self.click(button_at(self.state.view, &snapshot, to_design(x), to_design(y)), y)
         } else {
             self.save_settings();
             Ok(())
         }
     }
 
-    fn click(&mut self, button: Option<Button>) -> std::io::Result<()> {
+    fn click(&mut self, button: Option<Button>, y: i32) -> std::io::Result<()> {
         match button {
             Some(Button::InstallDriver) => {
                 self.install_driver();
@@ -170,7 +190,11 @@ impl Controller {
             }
             Some(Button::StartWithWindows) => return self.switch_startup(),
             Some(Button::Theme(theme)) => self.settings.theme = theme,
-            Some(Button::Reading(reading)) => self.settings.shown = self.settings.shown.toggled(reading),
+            Some(Button::Zoom(zoom)) => self.resize(zoom, y),
+            Some(Button::Reading(reading)) => {
+                self.settings.shown = self.settings.shown.toggled(reading);
+                self.tell_sampler();
+            }
             other => {
                 self.act(Action::Clicked(other));
                 return Ok(());
@@ -179,6 +203,17 @@ impl Controller {
         self.redraw();
         self.save_settings();
         Ok(())
+    }
+
+    /// Keeps what is at `y`, in screen pixels from the top of the widget, where it is. The
+    /// user can then try the sizes without following the buttons.
+    fn resize(&mut self, zoom: Zoom, y: i32) {
+        let snapshot = self.sampler.latest();
+        let (top, _) = self.stage.edges(self.spot());
+        let before = self.scale(&snapshot);
+        self.settings.zoom = zoom;
+        let y_after = y as f32 * self.scale(&snapshot) / before;
+        self.held_top = Some(top + y - y_after.round() as i32);
     }
 
     /// True once, on a PC without the driver.

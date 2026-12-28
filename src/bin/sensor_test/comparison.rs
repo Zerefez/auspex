@@ -41,6 +41,7 @@ pub fn rows() -> Vec<Row> {
         row("GPU temperature", "°C", |r| r.gpu.celsius, One("NVIDIA", "GPU Temperature", 1.0), 1.5),
         row("GPU power", "W", |r| r.gpu.watts, One("NVIDIA", "GPU Power", 1.0), 5.0),
         row("GPU load", "%", |r| r.gpu.load, One("NVIDIA", "GPU Core Load", 1.0), 4.0),
+        row("GPU clock", "MHz", |r| r.gpu.megahertz, One("NVIDIA", "GPU Clock", 1.0), 50.0),
         row("VRAM used", "GB", |r| r.gpu.memory_gib, One("NVIDIA", "GPU D3D Memory Dedicated", MIB), 0.2),
         row("CPU fan", "rpm", |r| r.cpu_fan, One("Nuvoton", "CPU", 1.0), 30.0),
         row("Pump", "rpm", |r| r.pump, One("Nuvoton", "AIO Pump", 1.0), 180.0),

@@ -7,7 +7,7 @@ use std::time::Instant;
 use windows_sys::Wdk::Graphics::Direct3D::*;
 use windows_sys::Win32::Foundation::LUID;
 
-const GIB: f64 = (1u64 << 30) as f64;
+pub const GIB: f64 = (1u64 << 30) as f64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Maker {
@@ -26,6 +26,15 @@ impl Maker {
             _ => Maker::Other,
         }
     }
+}
+
+/// Which card to look for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// The one that games use: a separate card before a built-in one, then by memory.
+    Main,
+    Separate,
+    BuiltIn,
 }
 
 /// Where a card is plugged in: bus, device and function.
@@ -51,7 +60,8 @@ pub struct Card {
     pub slot: Slot,
     /// Part of the CPU, and so part of the CPU's power too.
     pub built_in: bool,
-    memory: u64,
+    /// Its own memory, in bytes.
+    pub memory: u64,
     /// The parts that draw and compute. Asking about the others is slow.
     engines: Vec<u32>,
     memory_segments: Vec<u32>,
@@ -64,9 +74,19 @@ impl Card {
         Adapter::all().into_iter().filter_map(Card::open).collect()
     }
 
-    /// The one that games use: a separate card before a built-in one, then by memory.
-    pub fn main() -> Option<Card> {
-        Card::all().into_iter().max_by_key(|card| (!card.built_in, card.memory))
+    pub fn find(kind: Kind) -> Option<Card> {
+        let fits = |card: &Card| match kind {
+            Kind::Main => true,
+            Kind::Separate => !card.built_in,
+            Kind::BuiltIn => card.built_in,
+        };
+        Card::all().into_iter().filter(fits).max_by_key(|card| (!card.built_in, card.memory))
+    }
+
+    /// Whether there is built-in graphics besides a separate card.
+    pub fn has_both_kinds() -> bool {
+        let cards = Card::all();
+        cards.iter().any(|card| card.built_in) && cards.iter().any(|card| !card.built_in)
     }
 
     fn open(adapter: Adapter) -> Option<Self> {
@@ -126,6 +146,12 @@ impl Card {
             vitals.fan_rpm = fan_rpm.filter(|rpm| *rpm > 0.0 || vitals.max_fan_rpm.is_some());
         }
         Some(vitals)
+    }
+
+    /// All parts that draw and compute share one clock.
+    pub fn megahertz(&self) -> Option<f64> {
+        let hertz = self.adapter.frequency(*self.engines.first()?)?;
+        Some(hertz as f64 / 1e6)
     }
 
     /// The outer `None` means that the card is gone, the inner one that it is too early.
@@ -201,6 +227,12 @@ impl Adapter {
     fn running_time(&self, node: u32) -> Option<i64> {
         let answer = self.statistics(D3DKMT_QUERYSTATISTICS_NODE, node)?;
         Some(unsafe { answer.QueryResult.NodeInformation.GlobalInformation.RunningTime })
+    }
+
+    /// In hertz.
+    fn frequency(&self, node: u32) -> Option<u64> {
+        let mut data = D3DKMT_NODE_PERFDATA { NodeOrdinal: node, ..Default::default() };
+        self.ask(KMTQAITYPE_NODEPERFDATA, &mut data).then_some(data.Frequency).filter(|hertz| *hertz > 0)
     }
 
     fn segment(&self, segment: u32) -> Option<D3DKMT_QUERYSTATISTICS_SEGMENT_INFORMATION> {

@@ -1,7 +1,7 @@
 use auspex::features::cpu::{Clocks, CpuSensor};
 use auspex::features::fans::{FanChip, FanMonitor};
 use auspex::features::format::number;
-use auspex::features::gpu::{GpuReading, GpuSensor};
+use auspex::features::gpu::{GpuReading, GpuSensor, Kind};
 use auspex::features::memory::read_memory;
 use auspex::platform::registry;
 
@@ -26,7 +26,7 @@ pub struct Readings {
 
 impl Sensors {
     pub fn open() -> Self {
-        Sensors { cpu: CpuSensor::open(), gpu: GpuSensor::open(), fans: FanMonitor::open() }
+        Sensors { cpu: CpuSensor::open(), gpu: GpuSensor::open(Kind::Main), fans: FanMonitor::open() }
     }
 
     pub fn read(&mut self) -> Readings {
@@ -38,7 +38,7 @@ impl Sensors {
             cpu_load: self.cpu.load(),
             clocks: self.cpu.clocks(),
             memory_gib: read_memory().used,
-            gpu: self.gpu.as_mut().and_then(|gpu| gpu.read(true)).unwrap_or_default(),
+            gpu: self.gpu.as_mut().and_then(|gpu| gpu.read(true, true)).unwrap_or_default(),
             cpu_fan: fans.cpu,
             pump: fans.pump,
         }
@@ -55,17 +55,18 @@ impl Sensors {
     }
 }
 
-/// All of them, since the widget only shows one.
+/// All of them, also those that the widget does not show.
 fn describe_cards() -> String {
     let mut cards = GpuSensor::all();
-    cards.iter_mut().for_each(|card| drop(card.read(true)));
+    cards.iter_mut().for_each(|card| drop(card.read(true, true)));
     std::thread::sleep(std::time::Duration::from_secs(1));
-    let lines = cards.iter_mut().filter_map(|card| card.read(true)).map(|r| {
+    let lines = cards.iter_mut().filter_map(|card| card.read(true, true)).map(|r| {
         let kind = if r.built_in { "built in" } else { "separate" };
         let values = [
             number(r.celsius, 0, " °C"),
             number(r.load, 0, " %"),
             number(r.watts, 1, " W"),
+            number(r.megahertz, 1, " MHz"),
             number(r.memory_gib, 2, " GB"),
             number(r.fan_rpm, 0, " rpm"),
         ];
