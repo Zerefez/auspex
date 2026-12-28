@@ -71,9 +71,9 @@ impl Snapshot {
     }
 
     /// From top to bottom in the open panel.
-    pub fn visit_sections(&self, shown: Shown, mut visit: impl FnMut(&dyn Section)) {
+    pub fn visit_sections(&self, shown: Shown, mut visit: impl FnMut(Reading, &dyn Section)) {
         for reading in Reading::ALL.into_iter().filter(|r| shown.has(*r) && self.has(*r)) {
-            self.section(reading, &mut visit);
+            self.section(reading, |section| visit(reading, section));
         }
     }
 

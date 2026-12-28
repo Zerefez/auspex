@@ -6,8 +6,9 @@ use auspex::features::cpu::CpuReading;
 use auspex::features::fans::BoardFans;
 use auspex::features::gpu::GpuReading;
 use auspex::features::memory::MemoryReading;
+use auspex::features::programs::{List, Row, Status as Doing, Use, Wish};
 use auspex::features::update::{Status, Version};
-use auspex::widget::{render, Problem, Reading, Shown, Snapshot, Style, View};
+use auspex::widget::{render, scroll, Problem, Reading, Shown, Snapshot, Style, View};
 
 fn history(now: f64) -> Vec<Sample> {
     let celsius = |age: f32| now as f32 - age * 0.12 + (age * 0.7).sin() * 1.6;
@@ -62,6 +63,55 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
     }
 }
 
+/// (name, MB, percent of the processor, what the user picked, what it does)
+type Program = (&'static str, u64, f64, Wish, Doing);
+
+fn programs(programs: Vec<Program>) -> List {
+    let row = |(name, megabytes, percent, wish, status): Program| Row {
+        key: name.into(),
+        name: name.into(),
+        memory: megabytes << 20,
+        processor: percent / 100.0,
+        wish,
+        can_pause: name != "Cloud Drive" && status != Doing::CantPause,
+        can_close: !matches!(status, Doing::Runs(Use::OnScreen | Use::Sound | Use::Commands | Use::StartedOther)),
+        status,
+    };
+    List { rows: programs.into_iter().map(row).collect(), left_alone: 49, is_known: true }
+}
+
+/// A usual evening, and everything that can go differently.
+fn samples() -> [List; 3] {
+    use Doing::*;
+    let usual = vec![
+        ("Browser", 3049, 7.6, Wish::Keep, Runs(Use::OnScreen)),
+        ("Music", 536, 1.2, Wish::Keep, Runs(Use::Sound)),
+        ("Game Store", 412, 0.4, Wish::Keep, Runs(Use::Nothing)),
+        ("Cloud Drive", 165, 3.0, Wish::Keep, Runs(Use::Busy)),
+        ("Phone Link", 43, 0.0, Wish::Pause, Runs(Use::Nothing)),
+        ("Chat", 2, 0.0, Wish::Pause, Paused),
+        ("Mail", 0, 0.0, Wish::Pause, Paused),
+        ("Updater", 0, 0.0, Wish::Close, Closed { kept_off: true }),
+        ("Notes", 0, 0.0, Wish::Close, Closed { kept_off: false }),
+    ];
+    let odd = vec![
+        ("A program with quite a long name for a list", 1023, 100.0, Wish::Keep, Runs(Use::Busy)),
+        ("Terminal", 999, 24.5, Wish::Keep, Runs(Use::Commands)),
+        ("Painter", 204, 0.0, Wish::Keep, Runs(Use::Clipboard)),
+        ("Launcher", 188, 0.0, Wish::Pause, Runs(Use::StartedOther)),
+        ("Hotkey Helper", 31, 0.0, Wish::Keep, CantPause),
+        ("Editor", 640, 0.0, Wish::Keep, WantsToStay),
+        ("Old Tool", 77, 0.2, Wish::Keep, StillRuns),
+        ("Video Player", 312, 0.1, Wish::Keep, Closing),
+        ("Updater", 12, 0.0, Wish::Close, Back(Some("Browser".into()))),
+        ("Assistant", 9, 0.0, Wish::Close, Back(Some("A program with a long name".into()))),
+        ("Sync", 8, 0.0, Wish::Close, Back(None)),
+        ("Game Launcher", 0, 0.0, Wish::Close, ClosedForNow),
+        ("Printer Helper", 0, 0.0, Wish::Keep, Ended),
+    ];
+    [programs(usual.clone()), programs(odd), programs(usual[..3].to_vec())]
+}
+
 fn main() {
     let folder = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
     let missing = Snapshot { problem: Some(Problem::NoDriver), ..Default::default() };
@@ -89,8 +139,17 @@ fn main() {
     let one = one.fold(Shown::default(), Shown::toggled);
     let both = Shown::default().toggled(Reading::BuiltInGpu);
     let choices = [("all", Shown::default()), ("few", few), ("one", one), ("igpu", both)];
+    let [usual, odd, short] = samples();
     for (name, snapshot) in &states {
-        for view in [View::Hidden, View::Peek, View::Open, View::Settings] {
+        let (list, first_row) = match *name {
+            "warm" => (&usual, 2),
+            "hot" => (&odd, 0),
+            "nodriver" => (&odd, 6),
+            "nofandriver" => (&short, 0),
+            "missing" => (&List::default(), 0),
+            _ => (&usual, 0),
+        };
+        for view in [View::Hidden, View::Peek, View::Open, View::Settings, View::Programs] {
             for (side, scale) in [(Side::Right, 1.0), (Side::Left, 1.0), (Side::Right, 1.5)] {
                 for theme in Theme::ALL {
                     for (count, shown) in choices {
@@ -111,8 +170,11 @@ fn main() {
                                 "missing" => Status::CheckFailed,
                                 _ => Status::Unknown,
                             },
+                            first_row,
                         };
-                        let picture = render(view, snapshot, style);
+                        // Not further than the app would go.
+                        let style = Style { first_row: scroll(snapshot, list, style, 0), ..style };
+                        let picture = render(view, snapshot, list, style);
                         let percent = scale * 100.0;
                         let file =
                             format!("{theme:?}-{name}-{view:?}-{count}-{side:?}-{percent:.0}.png").to_lowercase();

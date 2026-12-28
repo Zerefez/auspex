@@ -2,13 +2,16 @@ use super::controller::Controller;
 use super::sampler::Sampler;
 use super::state::Action;
 use crate::features::cpu;
+use crate::features::programs::Programs;
 use crate::features::tray::{self, Choice, TrayIcon};
 use crate::features::update;
-use crate::platform::{process, screen, wide};
+use crate::platform::{paths, process, screen, wide};
 use crate::widget::View;
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::System::DataExchange::WM_DDE_INITIATE;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
@@ -23,6 +26,22 @@ const ASKED_TO_OPEN: u32 = WM_APP + 3;
 pub const DRIVER_DONE: u32 = WM_APP + 4;
 pub const RESTART: u32 = WM_APP + 5;
 pub const UPDATE_DONE: u32 = WM_APP + 6;
+const PROGRAMS: u32 = WM_APP + 7;
+
+/// What Windows and some programs tell everyone, one after the other. Each has to answer.
+const TOLD_TO_ALL: [u32; 10] = [
+    WM_SETTINGCHANGE,
+    WM_DISPLAYCHANGE,
+    WM_POWERBROADCAST,
+    WM_THEMECHANGED,
+    WM_SYSCOLORCHANGE,
+    WM_DWMCOLORIZATIONCOLORCHANGED,
+    WM_FONTCHANGE,
+    WM_TIMECHANGE,
+    WM_DEVICECHANGE,
+    // An old way of handing over a file to open, which still asks every window.
+    WM_DDE_INITIATE,
+];
 
 const SETTING_FAILED: &str = "Could not change this setting.";
 const RESTART_FAILED: &str = "Could not start Auspex again.";
@@ -61,16 +80,21 @@ pub fn run() {
         return;
     };
     update::tidy_up();
+    process::hear_of_shutdown_first();
     let window = create();
     let address = window as isize;
-    let sampler = Sampler::start(move || {
-        unsafe { PostMessageW(address as HWND, READING, 0, 0) };
-    });
+    let tell_window = move |message| {
+        move || {
+            unsafe { PostMessageW(address as HWND, message, 0, 0) };
+        }
+    };
+    let sampler = Sampler::start(tell_window(READING));
+    let programs = Programs::start(programs_file(), tell_window(PROGRAMS));
     let app = App {
-        controller: Controller::new(window, sampler),
+        controller: Controller::new(window, sampler, programs),
         tray: TrayIcon::new(window, TRAY, "Auspex"),
         mouse_inside: false,
-        taskbar_created: listen_for_taskbar(window),
+        taskbar_created: listen_to_others(window),
         restarting: false,
     };
     APP.with(|slot| *slot.borrow_mut() = Some(app));
@@ -87,6 +111,12 @@ pub fn run() {
         drop(only_copy);
         report(null_mut(), RESTART_FAILED, Some(process::start_again()));
     }
+}
+
+/// What the user picked for each program. Auspex acts on it as an administrator, so nobody
+/// else may change it.
+fn programs_file() -> Option<PathBuf> {
+    Some(paths::own_folder()?.join(format!("programs-{}.txt", paths::user()?)))
 }
 
 /// The first start on a PC without PawnIO. Installing a driver needs a clear yes.
@@ -136,14 +166,14 @@ fn create() -> HWND {
     }
 }
 
-/// The taskbar runs with fewer rights, so its message has to be let through.
-fn listen_for_taskbar(window: HWND) -> u32 {
-    unsafe {
-        let message = RegisterWindowMessageW(wide("TaskbarCreated").as_ptr());
-        ChangeWindowMessageFilterEx(window, message, MSGFLT_ALLOW, null_mut());
-        ChangeWindowMessageFilterEx(window, TRAY, MSGFLT_ALLOW, null_mut());
-        message
+/// The taskbar and most programs run with fewer rights, so their messages have to be let
+/// through. Returns the one that tells of a new taskbar.
+fn listen_to_others(window: HWND) -> u32 {
+    let taskbar_created = unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) };
+    for message in [taskbar_created, TRAY].into_iter().chain(TOLD_TO_ALL) {
+        unsafe { ChangeWindowMessageFilterEx(window, message, MSGFLT_ALLOW, null_mut()) };
     }
+    taskbar_created
 }
 
 unsafe extern "system" fn handle(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -191,7 +221,7 @@ fn open_menu(window: HWND) {
         }
         Some(choice) => {
             // The mouse left the widget for the menu, which must not close what was just opened.
-            if matches!(choice, Choice::ShowOrHide | Choice::Settings) {
+            if matches!(choice, Choice::ShowOrHide | Choice::Programs | Choice::Settings) {
                 unsafe { KillTimer(window, AWAY.0) };
             }
             report(window, SETTING_FAILED, with_app(|app| app.controller.choose(choice)));
@@ -211,8 +241,12 @@ fn report(window: HWND, failed: &str, result: Option<std::io::Result<()>>) {
 impl App {
     /// Returns whether the message is dealt with.
     fn handle(&mut self, window: HWND, message: u32, w: WPARAM, l: LPARAM) -> bool {
+        if TOLD_TO_ALL.contains(&message) {
+            self.controller.windows_speaks();
+        }
         match message {
             READING => self.controller.refresh(),
+            PROGRAMS => self.controller.programs_changed(),
             ASKED_TO_OPEN => self.controller.act(Action::AskedToOpen),
             TRAY if l as u32 == WM_LBUTTONUP => self.controller.act(Action::Toggled),
             WM_MOUSEMOVE => self.mouse_moved(window),
@@ -222,8 +256,14 @@ impl App {
                 unsafe { SetCapture(window) };
                 self.controller.press();
             }
+            WM_MOUSEWHEEL => self.controller.wheel((w >> 16) as i16 as i32),
             WM_DISPLAYCHANGE | WM_DPICHANGED => self.controller.screen_changed(),
             WM_SETTINGCHANGE if w as u32 == SPI_SETWORKAREA => self.controller.screen_changed(),
+            WM_QUERYENDSESSION => {
+                self.controller.shut_down(true);
+                return false;
+            }
+            WM_ENDSESSION if w == 0 => self.controller.shut_down(false),
             other if other == self.taskbar_created => self.tray.show(),
             _ => return false,
         }

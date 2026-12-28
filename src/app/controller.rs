@@ -7,6 +7,7 @@ use super::state::{Action, State};
 use super::window::{DRIVER_DONE, RESTART, UPDATE_DONE};
 use crate::design_system::tokens::size;
 use crate::design_system::{Side, Zoom};
+use crate::features::programs::{Command, Programs};
 use crate::features::tray::{Checked, Choice};
 use crate::features::update::Updater;
 use crate::features::{driver, startup};
@@ -32,10 +33,15 @@ pub struct Controller {
     starts_with_windows: bool,
     driver_setup: Option<JoinHandle<std::io::Result<()>>>,
     updater: Updater,
+    programs: Programs,
+    /// The topmost visible one of the programs.
+    first_row: usize,
+    /// How far the wheel has turned since the programs moved by a whole row.
+    wheel: i32,
 }
 
 impl Controller {
-    pub fn new(window: HWND, sampler: Sampler) -> Self {
+    pub fn new(window: HWND, sampler: Sampler, programs: Programs) -> Self {
         let settings_file = paths::local_app_data().unwrap_or_default().join("auspex").join("settings.txt");
         let controller = Controller {
             window,
@@ -49,6 +55,9 @@ impl Controller {
             starts_with_windows: false,
             driver_setup: None,
             updater: Updater::default(),
+            programs,
+            first_row: 0,
+            wheel: 0,
         };
         controller.tell_sampler();
         controller
@@ -68,6 +77,10 @@ impl Controller {
         self.state = before.after(action);
         if self.state.view != before.view {
             self.tell_sampler();
+            if View::Programs == before.view || View::Programs == self.state.view {
+                self.first_row = 0;
+                self.programs.tell(Command::Show(self.state.view == View::Programs));
+            }
             if self.state.view == View::Settings {
                 self.starts_with_windows = startup::is_enabled();
                 self.updater.check_now_and_then(self.tell_window(UPDATE_DONE));
@@ -85,6 +98,24 @@ impl Controller {
             self.redraw();
         }
         self.stage.set_visible(visible);
+    }
+
+    /// The list of programs has changed.
+    pub fn programs_changed(&mut self) {
+        if self.state.view == View::Programs {
+            self.redraw();
+        }
+    }
+
+    /// Windows is telling every program something and waits for each of them, also for those
+    /// that are paused.
+    pub fn windows_speaks(&self) {
+        self.programs.tell(Command::Stir);
+    }
+
+    /// The PC is about to shut down, or not after all.
+    pub fn shut_down(&self, is_shutting_down: bool) {
+        self.programs.tell(Command::ShutDown(is_shutting_down));
     }
 
     /// The resolution, scaling or taskbar changed.
@@ -105,11 +136,10 @@ impl Controller {
         self.stage.area().fit(self.stage.scale() * zoom, height)
     }
 
-    fn draw(&mut self) -> bool {
-        let snapshot = self.sampler.latest();
-        let style = Style {
+    fn style(&self, snapshot: &Snapshot) -> Style {
+        Style {
             side: self.settings.side,
-            scale: self.scale(&snapshot),
+            scale: self.scale(snapshot),
             pinned: self.state.pinned,
             theme: self.settings.theme,
             zoom: self.settings.zoom,
@@ -117,8 +147,14 @@ impl Controller {
             starts_with_windows: self.starts_with_windows,
             installing: self.driver_setup.is_some(),
             update: self.updater.status(),
-        };
-        let picture = widget::render(self.state.view, &snapshot, style);
+            first_row: self.first_row,
+        }
+    }
+
+    fn draw(&mut self) -> bool {
+        let snapshot = self.sampler.latest();
+        let style = self.style(&snapshot);
+        let picture = widget::render(self.state.view, &snapshot, &self.programs.list(), style);
         let hidden = self.state.view == View::Hidden;
         let flare = if hidden { 0.0 } else { size::FLARE * style.scale };
         self.stage.load(&picture, flare.round() as i32, hidden)
@@ -175,8 +211,9 @@ impl Controller {
         let Some(press) = self.press.take() else { return Ok(()) };
         if press.was_click() {
             let snapshot = self.sampler.latest();
-            let to_design = |v: i32| v as f32 / self.scale(&snapshot);
-            self.click(button_at(self.state.view, &snapshot, self.updater.status(), to_design(x), to_design(y)), y)
+            let style = self.style(&snapshot);
+            let (x_design, y_design) = (x as f32 / style.scale, y as f32 / style.scale);
+            self.click(button_at(self.state.view, &snapshot, &self.programs.list(), style, x_design, y_design), y)
         } else {
             self.save_settings();
             Ok(())
@@ -204,6 +241,26 @@ impl Controller {
                 return Ok(());
             }
             Some(Button::StartWithWindows) => return self.switch_startup(),
+            Some(Button::Wish(row, wish)) => {
+                self.tell_about(row, |key| Command::Pick(key, wish));
+                return Ok(());
+            }
+            Some(Button::End(row)) => {
+                self.tell_about(row, Command::End);
+                return Ok(());
+            }
+            Some(Button::Undo(row)) => {
+                self.tell_about(row, Command::Undo);
+                return Ok(());
+            }
+            Some(Button::WakeAll) => {
+                self.programs.tell(Command::KeepAll);
+                return Ok(());
+            }
+            Some(Button::Scroll(rows)) => {
+                self.scroll(rows);
+                return Ok(());
+            }
             Some(Button::Theme(theme)) => self.settings.theme = theme,
             Some(Button::Zoom(zoom)) => self.resize(zoom, y),
             Some(Button::Reading(reading)) => {
@@ -218,6 +275,30 @@ impl Controller {
         self.redraw();
         self.save_settings();
         Ok(())
+    }
+
+    /// The list only grows at its end, so the row is still the one that was drawn.
+    fn tell_about(&self, row: usize, command: impl FnOnce(String) -> Command) {
+        if let Some(row) = self.programs.list().rows.into_iter().nth(row) {
+            self.programs.tell(command(row.key));
+        }
+    }
+
+    fn scroll(&mut self, rows: isize) {
+        if self.state.view == View::Programs {
+            let snapshot = self.sampler.latest();
+            self.first_row = widget::scroll(&snapshot, &self.programs.list(), self.style(&snapshot), rows);
+            self.redraw();
+        }
+    }
+
+    /// `turned` is positive for up, and in units of which a notch has 120.
+    pub fn wheel(&mut self, turned: i32) {
+        const NOTCH: i32 = 120;
+        self.wheel += turned;
+        let rows = self.wheel / NOTCH;
+        self.wheel %= NOTCH;
+        self.scroll(-rows as isize);
     }
 
     /// Keeps what is at `y`, in screen pixels from the top of the widget, where it is. The
@@ -297,6 +378,7 @@ impl Controller {
     pub fn choose(&mut self, choice: Choice) -> std::io::Result<()> {
         match choice {
             Choice::ShowOrHide => self.act(Action::Toggled),
+            Choice::Programs => self.act(Action::AskedForPrograms),
             Choice::Settings => self.act(Action::AskedForSettings),
             Choice::LeftEdge => self.switch_side(),
             Choice::OverFullScreen => {

@@ -1,6 +1,6 @@
 # Auspex
 
-A small system monitor for Windows that hides in the screen edge. It shows CPU, GPU, RAM, fans and power.
+A small system monitor for Windows that hides in the screen edge. It shows CPU, GPU, RAM, fans and power, and can pause or close programs that you don't need right now.
 
 ## Use it
 
@@ -21,9 +21,10 @@ HWiNFO and Fan Control are not needed.
 | Rest the mouse on the strip at the screen edge | See the main numbers |
 | Click | Open the full panel |
 | Click the pin | Keep the panel open |
+| Click the RAM, or right-click and pick Programs | See what each program costs, and pause or close it |
 | Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme and a small, medium or large size, pick which readings to show, see the version, update, restart |
 | Drag up or down | Move the widget along the edge |
-| Right-click the widget or its icon by the clock | Open settings, change edge, start with Windows, restart, quit |
+| Right-click the widget or its icon by the clock | Open programs or settings, change edge, start with Windows, restart, quit |
 
 The last reading can't be turned off. A reading that is off still warns in the panel's title when it runs hot, except the iGPU, which is not read while it is off.
 
@@ -33,6 +34,30 @@ The widget disappears while a full-screen app is in front, so it can't slow a ga
 
 It follows the display scaling of Windows, and gets smaller if the screen is too low for it, as on some laptops.
 
+## Pause and close programs
+
+The **Programs** page lists what runs, the most expensive first, counting RAM and CPU alike. Every program starts on **Keep**, and nothing changes until you pick something else.
+
+| Pick | What happens |
+|---|---|
+| Keep | Nothing. This also wakes a paused program, and lets a closed one start with Windows again |
+| Pause | The program stops completely: no CPU, and nearly no RAM. It wakes as soon as you go to the taskbar or back to its window, and is paused again a minute after you left it |
+| Close | It is asked to close, as when Windows shuts down, so it can save first. Whatever starts it together with Windows is switched off. **Undo** switches that on again and opens the program |
+
+Good to know:
+
+- A paused program can't do anything: no notifications, no sync, no downloads, no hotkeys. Pick **Close** or **Keep** for chat and mail if you want to hear from them.
+- **Pause** takes effect as soon as the mouse and the keyboard rest for a moment and nothing is full screen, even if the program is busy. Later, when you have used the program again, it also waits until the program has nothing to do.
+- Each time Auspex pauses a program, it moves the mouse one pixel and back, to see that the mouse and the keyboard don't wait for that program. While something is full screen or nobody is at the PC, it does that later.
+- A program that is on the screen, plays sound, runs commands or is needed by another one is not paused until it is done, and can't be closed here.
+- Closing gives back all of the RAM. Pausing gives back about two thirds of it, since Windows keeps a compressed copy to wake the program quickly.
+- If Auspex ends for any reason, Windows wakes everything that is paused.
+- If a closed program runs again, the page says what started it. Auspex doesn't fight it.
+- Left alone and not listed: Windows itself, security and cheat protection, drivers and hardware tools, everything that serves sound, mouse or keyboard, and whatever runs as administrator or as a service. The list is in `features/programs/rules.rs`.
+- Programs that show files from elsewhere, such as Google Drive, can only be closed. File Explorer would hang while they are paused.
+- Don't pause an online game. It loses its connection, and its cheat protection may take the pause for cheating.
+- Pausing needs Windows 11. Before that, only **Keep** and **Close** work.
+
 ## Structure
 
 Each layer may only use the ones below it.
@@ -40,14 +65,16 @@ Each layer may only use the ones below it.
 ```
 src/
   app/              the window, the sensor thread, settings, dragging and sliding
-  widget/           the hidden, peek, open and settings states, put together from features
+  widget/           the hidden and peek states and the pages, put together from features
   features/         one folder per reading or action
     cpu/ gpu/ memory/ fans/ power/    sensor + reading + its part of the panel
+    programs/                         what runs, the rules, pausing, closing and keeping closed
     tray/ startup/ driver/ update/
   design_system/    tokens (colours, sizes, text styles), tones, icons, components
   platform/         small safe wrappers around Windows
   bin/sensor_test/  compares the sensors with HWiNFO
-examples/preview.rs saves every state as a picture
+examples/preview.rs   saves every state as a picture
+examples/programs.rs  lists the programs of this PC and what Auspex would do with them
 ```
 
 **Change the look:** `design_system/tokens.rs`.
@@ -64,6 +91,7 @@ examples/preview.rs saves every state as a picture
 cargo build --release
 cargo test
 cargo run --example preview -- <folder>
+cargo run --example programs
 ```
 
 GitHub checks the formatting, lints, tests and the build on every push to `main` and every pull request, and keeps the programs from each run for two weeks.
@@ -81,7 +109,9 @@ Open HWiNFO, turn on **Shared Memory Support** in its settings, and run `sensor_
 
 ## Safety
 
-- It only reads. It never changes clocks, voltages, limits or fan speeds. On some Nuvoton chips it clears one lock bit that hides the fan readings, as HWiNFO does.
+- It only reads the hardware. It never changes clocks, voltages, limits or fan speeds. On some Nuvoton chips it clears one lock bit that hides the fan readings, as HWiNFO does.
+- It pauses or closes a program only if you pick that for it. To keep a program closed, it uses the same switches as the **Startup apps** page of Task Manager, and for tasks that of Task Scheduler. It deletes nothing, and writes down how everything was before it changes it.
+- What you picked is in `programs-<user>.txt` in Program Files, where only an administrator can change it.
 - It installs PawnIO only when you say yes. The installer comes from PawnIO's release page and runs only if its checksum is the one in `features/driver/mod.rs`.
 - It looks for a new version on GitHub when you open Settings, at most once an hour, or when you click **Check**. It installs one only when you click **Update**. The download must match the checksum of that release.
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.

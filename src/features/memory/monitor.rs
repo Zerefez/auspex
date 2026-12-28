@@ -22,11 +22,18 @@ impl MemoryMonitor {
     }
 }
 
-pub fn read_memory() -> MemoryReading {
+fn status() -> Option<MEMORYSTATUSEX> {
     let mut status = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
-    if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
-        return MemoryReading::default();
-    }
+    (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then_some(status)
+}
+
+/// How much RAM Windows can use, in bytes. Zero if it does not say.
+pub fn usable() -> u64 {
+    status().map_or(0, |status| status.ullTotalPhys)
+}
+
+pub fn read_memory() -> MemoryReading {
+    let Some(status) = status() else { return MemoryReading::default() };
     let mut installed_kib = 0;
     let known = unsafe { GetPhysicallyInstalledSystemMemory(&mut installed_kib) } != 0;
     let usable = status.ullTotalPhys as f64 / GIB;

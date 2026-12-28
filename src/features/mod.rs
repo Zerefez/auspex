@@ -12,6 +12,7 @@ mod history;
 mod limits;
 pub mod memory;
 pub mod power;
+pub mod programs;
 #[cfg(windows)]
 pub mod startup;
 #[cfg(windows)]

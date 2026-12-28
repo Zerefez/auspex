@@ -1,7 +1,7 @@
 use super::MemoryReading;
 use crate::design_system::components::{background, fraction, ticks, value_with_note};
 use crate::design_system::tokens::{size, text};
-use crate::design_system::{Canvas, Palette, Tone};
+use crate::design_system::{icons, Canvas, Palette, Tone};
 use crate::features::cell::alert_for;
 use crate::features::format::number;
 use crate::features::gpu::GpuReading;
@@ -11,6 +11,10 @@ const HEIGHT: f32 = 84.0;
 const GAP: f32 = 20.0;
 const HALF: f32 = (size::CONTENT - GAP) / 2.0;
 const NOTE_GAP: f32 = 5.0;
+
+/// The arrow after the title, which says that the block opens something.
+const ARROW_WIDTH: f32 = 4.5;
+const ARROW_GAP: f32 = 5.0;
 
 /// The memory of the PC, and beside it that of a separate graphics card.
 pub struct Memory<'a> {
@@ -26,9 +30,9 @@ impl Memory<'_> {
     }
 }
 
-/// "15.6 / 32 GB"
-fn amount(used: Option<f64>, total: Option<f64>) -> (String, String) {
-    let decimals = usize::from(used.is_none_or(|gib| gib < 99.95));
+/// "15.6" and "/ 32 GB", or "150" and "/ 192 GB" where a decimal would say little.
+pub fn amount(used: Option<f64>, total: Option<f64>) -> (String, String) {
+    let decimals = usize::from(total.is_none_or(|gib| gib < 99.5));
     (number(used, decimals, ""), total.map_or(String::new(), |gib| format!("/ {gib:.0} GB")))
 }
 
@@ -40,6 +44,11 @@ fn half(c: &mut Canvas, x: f32, y: f32, title: &str, used: Option<f64>, total: O
     let end = x + HALF - Canvas::text_width(&total, text::CAPTION) - NOTE_GAP;
     c.text_right(end, y + 36.0, &used, text::VALUE_SMALL, p.number);
     ticks(c, x, y + 51.0, HALF, fill, p);
+}
+
+fn arrow(c: &mut Canvas, y: f32, p: &Palette) {
+    let end = size::MARGIN + Canvas::text_width("RAM", text::TITLE);
+    icons::next(c, end + ARROW_GAP + ARROW_WIDTH / 2.0, y + 31.0, p.muted);
 }
 
 impl Section for Memory<'_> {
@@ -61,6 +70,7 @@ impl Section for Memory<'_> {
     fn draw(&self, c: &mut Canvas, y: f32) {
         let p = background(c, y, size::PANEL_WIDTH, HEIGHT, self.ram.tone);
         let fill = fraction(self.ram.percent(), 100.0);
+        arrow(c, y, &p);
         let Some((used, total)) = self.vram() else {
             let note = self.ram.installed.map_or(String::new(), |gib| format!("of {gib:.0} GB"));
             value_with_note(c, y + 36.0, "RAM", &number(self.ram.used, 1, ""), &note, &p);
@@ -84,11 +94,16 @@ mod tests {
 
     #[test]
     fn both_halves_have_room_for_large_numbers() {
-        for (title, used, total) in
-            [("RAM", 15.6, 32.0), ("RAM", 99.9, 192.0), ("RAM", 180.4, 192.0), ("VRAM", 31.5, 32.0)]
-        {
+        for (title, used, total) in [
+            ("RAM", 15.6, 32.0),
+            ("RAM", 88.8, 96.0),
+            ("RAM", 99.9, 192.0),
+            ("RAM", 180.4, 192.0),
+            ("VRAM", 31.5, 32.0),
+        ] {
             let (used, total) = amount(Some(used), Some(total));
             let width = Canvas::text_width(title, text::TITLE)
+                + if title == "RAM" { ARROW_GAP + ARROW_WIDTH } else { 0.0 }
                 + Canvas::text_width(&used, text::VALUE_SMALL)
                 + Canvas::text_width(&total, text::CAPTION);
             assert!(width + NOTE_GAP + 6.0 <= HALF, "{title} {used} {total} needs {width}");

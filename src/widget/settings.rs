@@ -1,7 +1,9 @@
 use super::header::{self, HEADER};
 use super::shown::Reading;
 use super::{Button, Snapshot, Style};
-use crate::design_system::components::{background, heading, on_push_button, push_button, segments, switch, Push};
+use crate::design_system::components::{
+    background, heading, on_push_button, push_button, segment_at, segments, switch, Pick, Push,
+};
 use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Theme, Tone, Zoom};
 use crate::features::update::{Status, Version};
@@ -28,15 +30,11 @@ const TELEMETRY: f32 = GENERAL + group_height(3);
 
 /// Where a row of choices starts, so that it ends at `RIGHT`.
 const fn choices_left(count: usize) -> f32 {
-    RIGHT - count as f32 * size::SEGMENT_WIDTH
+    RIGHT - count as f32 * size::SEGMENT.0
 }
 
 fn choice_at<T: Copy>(all: &[T], x: f32) -> Option<T> {
-    let from_left = (x - choices_left(all.len())) / size::SEGMENT_WIDTH;
-    if from_left < 0.0 {
-        return None;
-    }
-    all.get(from_left as usize).copied()
+    segment_at(choices_left(all.len()), size::SEGMENT.0, all.len(), x).map(|place| all[place])
 }
 
 /// Every reading that this PC has, with the top of its row.
@@ -105,7 +103,7 @@ pub fn button_at(snapshot: &Snapshot, update: Status, x: f32, y: f32) -> Option<
 pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
     let about = about(snapshot);
     let mut c = Canvas::new(size::PANEL_WIDTH, height(snapshot), style.scale, style.theme);
-    header::draw_settings(&mut c, style);
+    header::draw_page(&mut c, "Settings", style);
 
     group(&mut c, GENERAL, group_height(3), "General", "");
     label(&mut c, STARTUP_ROW, "Start with Windows");
@@ -136,9 +134,9 @@ fn group(c: &mut Canvas, y: f32, height: f32, title: &str, note: &str) {
 
 fn choices<T: Copy + PartialEq>(c: &mut Canvas, top: f32, title: &str, all: &[T], name: fn(T) -> &'static str, now: T) {
     label(c, top, title);
-    let names: Vec<_> = all.iter().copied().map(name).collect();
-    let picked = all.iter().position(|choice| *choice == now).unwrap_or_default();
-    segments(c, choices_left(all.len()), top + ROW / 2.0, &names, picked);
+    let look = |choice: &T| (name(*choice), if *choice == now { Pick::Picked } else { Pick::Free });
+    let looks: Vec<_> = all.iter().map(look).collect();
+    segments(c, choices_left(all.len()), top + ROW / 2.0, size::SEGMENT, &looks);
 }
 
 fn about_row(c: &mut Canvas, middle: f32, title: &str, line: &str) {
@@ -167,7 +165,7 @@ mod tests {
             );
             assert_eq!(button_at(&s, Status::Latest, RIGHT - 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Light)));
             for (i, zoom) in Zoom::ALL.into_iter().enumerate() {
-                let middle = choices_left(3) + (i as f32 + 0.5) * size::SEGMENT_WIDTH;
+                let middle = choices_left(3) + (i as f32 + 0.5) * size::SEGMENT.0;
                 assert_eq!(button_at(&s, Status::Latest, middle, ZOOM_ROW + 20.0), Some(Button::Zoom(zoom)));
             }
             for (reading, top) in reading_rows(&s) {

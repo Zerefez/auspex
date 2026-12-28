@@ -4,30 +4,28 @@
 //! each time. The task runs a copy in Program Files: only an administrator can change
 //! files there, so no other program can swap it for something else.
 
-use crate::platform::{paths, wide};
+use crate::platform::{paths, tasks};
 use std::io::{Error, Result};
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const TASK: &str = "auspex";
 
 pub fn is_enabled() -> bool {
-    schtasks(&["/Query", "/TN", TASK]).is_ok()
+    tasks::run(&["/Query", "/TN", TASK]).is_ok()
 }
 
 pub fn enable() -> Result<()> {
     let program = install()?;
     let plan = std::env::temp_dir().join(format!("auspex-{}.xml", std::process::id()));
-    std::fs::write(&plan, utf16_file(&task_plan(&program)))?;
-    let result = schtasks(&["/Create", "/F", "/TN", TASK, "/XML", &plan.to_string_lossy()]);
+    std::fs::write(&plan, tasks::to_utf16_file(&task_plan(&program)))?;
+    let result = tasks::run(&["/Create", "/F", "/TN", TASK, "/XML", &plan.to_string_lossy()]);
     let _ = std::fs::remove_file(&plan);
     result
 }
 
 /// Leaves the copy in Program Files, since this program may be running from it.
 pub fn disable() -> Result<()> {
-    schtasks(&["/Delete", "/F", "/TN", TASK])
+    tasks::run(&["/Delete", "/F", "/TN", TASK])
 }
 
 fn install() -> Result<PathBuf> {
@@ -39,16 +37,6 @@ fn install() -> Result<PathBuf> {
         std::fs::copy(current, &target)?;
     }
     Ok(target)
-}
-
-fn schtasks(arguments: &[&str]) -> Result<()> {
-    const NO_WINDOW: u32 = 0x0800_0000;
-    let tool = paths::system_folder().join("schtasks.exe");
-    let output = Command::new(tool).args(arguments).creation_flags(NO_WINDOW).output()?;
-    if output.status.success() {
-        return Ok(());
-    }
-    Err(Error::other(String::from_utf8_lossy(&output.stderr).trim().to_string()))
 }
 
 /// No time limit, since Windows otherwise ends a task after three days.
@@ -75,12 +63,4 @@ fn task_plan(program: &Path) -> String {
 
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-}
-
-/// Task Scheduler only reads its own format as UTF-16 with a byte order mark.
-fn utf16_file(text: &str) -> Vec<u8> {
-    const BYTE_ORDER_MARK: u16 = 0xFEFF;
-    let letters = wide(text);
-    let letters = &letters[..letters.len() - 1];
-    std::iter::once(&BYTE_ORDER_MARK).chain(letters).flat_map(|unit| unit.to_le_bytes()).collect()
 }

@@ -40,3 +40,8 @@ pub fn width(text: &str, style: TextStyle) -> f32 {
     let scaled = font.as_scaled(px_scale(font, style.size));
     text.chars().map(|c| scaled.h_advance(scaled.glyph_id(c)) + style.tracking * style.size).sum()
 }
+
+/// Whether there is a shape for every letter. The built-in fonts only have the usual ones.
+pub fn has_all(text: &str) -> bool {
+    text.chars().all(|letter| font(Weight::Regular).glyph_id(letter).0 != 0)
+}

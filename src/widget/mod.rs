@@ -5,6 +5,7 @@ mod hidden;
 mod notice;
 mod open;
 mod peek;
+mod programs;
 mod settings;
 mod shown;
 mod snapshot;
@@ -14,6 +15,7 @@ pub use snapshot::{Problem, Snapshot};
 
 use crate::design_system::tokens::size;
 use crate::design_system::{Side, Theme, Zoom};
+use crate::features::programs::{List, Wish};
 use crate::features::update;
 use tiny_skia::Pixmap;
 
@@ -24,12 +26,13 @@ pub enum View {
     Peek,
     Open,
     Settings,
+    Programs,
 }
 
 impl View {
     /// The full-size pages, which the user can switch between.
     pub fn is_page(self) -> bool {
-        matches!(self, View::Open | View::Settings)
+        matches!(self, View::Open | View::Settings | View::Programs)
     }
 }
 
@@ -48,6 +51,16 @@ pub enum Button {
     Update,
     /// Only reloads the program.
     Restart,
+    /// Opens the page with the programs. The numbers below are places in that list.
+    Programs,
+    Wish(usize, Wish),
+    /// Closes a program that did not agree.
+    End(usize),
+    /// Starts a closed program again.
+    Undo(usize),
+    WakeAll,
+    /// Moves the list by so many rows.
+    Scroll(isize),
 }
 
 /// How to draw, and what the user has chosen.
@@ -65,15 +78,23 @@ pub struct Style {
     /// PawnIO is being installed right now.
     pub installing: bool,
     pub update: update::Status,
+    /// The topmost one that is visible in the list of programs.
+    pub first_row: usize,
 }
 
-pub fn render(view: View, snapshot: &Snapshot, style: Style) -> Pixmap {
+pub fn render(view: View, snapshot: &Snapshot, list: &List, style: Style) -> Pixmap {
     match view {
         View::Hidden => hidden::draw(snapshot, style),
         View::Peek => peek::draw(snapshot, style),
         View::Open => open::draw(snapshot, style),
         View::Settings => settings::draw(snapshot, style),
+        View::Programs => programs::draw(snapshot, list, style, page_height(snapshot, style.shown)),
     }
+}
+
+/// The highest page. A longer list does not make it any higher.
+fn page_height(snapshot: &Snapshot, shown: Shown) -> f32 {
+    open::height(snapshot, shown).max(settings::height(snapshot))
 }
 
 /// How much room the widget needs from top to bottom, in design pixels. The pages count as
@@ -82,36 +103,53 @@ pub fn height(view: View, snapshot: &Snapshot, shown: Shown) -> f32 {
     let content = match view {
         View::Hidden => return 0.0,
         View::Peek => peek::height(snapshot, shown),
-        View::Open | View::Settings => open::height(snapshot, shown).max(settings::height(snapshot)),
+        View::Open | View::Settings | View::Programs => page_height(snapshot, shown),
     };
     content + 2.0 * size::FLARE
 }
 
 /// Which button is at a point of the picture, in design pixels.
-pub fn button_at(view: View, snapshot: &Snapshot, update: update::Status, x: f32, y: f32) -> Option<Button> {
+pub fn button_at(view: View, snapshot: &Snapshot, list: &List, style: Style, x: f32, y: f32) -> Option<Button> {
     let y = y - size::FLARE;
     let in_page = || match view {
-        View::Settings => settings::button_at(snapshot, update, x, y),
-        View::Open if snapshot.problem.is_some_and(Problem::needs_driver) => notice::button_at(x, y),
-        _ => None,
+        View::Hidden | View::Peek => None,
+        View::Open => open::button_at(snapshot, style.shown, x, y),
+        View::Settings => settings::button_at(snapshot, style.update, x, y),
+        View::Programs => programs::button_at(list, style.first_row, page_height(snapshot, style.shown), x, y),
     };
     header::button_at(view, x, y).or_else(in_page)
+}
+
+/// The topmost visible program after the list has moved by some rows.
+pub fn scroll(snapshot: &Snapshot, list: &List, style: Style, rows: isize) -> usize {
+    let last = programs::last_first_row(list, page_height(snapshot, style.shown));
+    style.first_row.saturating_add_signed(rows).min(last)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn style(shown: Shown) -> Style {
+        Style {
+            side: Side::Right,
+            scale: 1.0,
+            pinned: false,
+            theme: Theme::Dark,
+            zoom: Zoom::default(),
+            shown,
+            starts_with_windows: false,
+            installing: false,
+            update: update::Status::Unknown,
+            first_row: 0,
+        }
+    }
+
     #[test]
     fn the_install_button_is_only_there_without_the_driver() {
         let at = |view, problem| {
-            button_at(
-                view,
-                &Snapshot { problem, ..Default::default() },
-                update::Status::Unknown,
-                280.0,
-                90.0 + size::FLARE,
-            )
+            let snapshot = Snapshot { problem, ..Default::default() };
+            button_at(view, &snapshot, &List::default(), style(Shown::default()), 280.0, 90.0 + size::FLARE)
         };
         assert_eq!(at(View::Open, Some(Problem::NoDriver)), Some(Button::InstallDriver));
         assert_eq!(at(View::Open, Some(Problem::NoFanDriver)), Some(Button::InstallDriver));
@@ -124,21 +162,40 @@ mod tests {
     fn pictures_are_as_tall_as_announced() {
         let shown = Shown::default().toggled(Reading::BuiltInGpu);
         let snapshot = Snapshot { has_built_in_gpu: true, problem: Some(Problem::NoDriver), ..Default::default() };
-        let style = Style {
-            side: Side::Right,
-            scale: 1.0,
-            pinned: false,
-            theme: Theme::Dark,
-            zoom: Zoom::default(),
-            shown,
-            starts_with_windows: false,
-            installing: false,
-            update: update::Status::Unknown,
-        };
-        for view in [View::Peek, View::Open] {
-            let picture = render(view, &snapshot, style);
+        for view in [View::Peek, View::Open, View::Programs] {
+            let picture = render(view, &snapshot, &List::default(), style(shown));
             assert_eq!(picture.height() as f32, height(view, &snapshot, shown), "{view:?}");
         }
         assert_eq!(height(View::Settings, &snapshot, shown), height(View::Open, &snapshot, shown));
+    }
+
+    #[test]
+    fn the_memory_leads_to_the_programs() {
+        let buttons = |snapshot: &Snapshot, shown| {
+            let at = |y| button_at(View::Open, snapshot, &List::default(), style(shown), 100.0, y as f32);
+            let bottom = height(View::Open, snapshot, shown) as u32;
+            (60..bottom).filter(|y| at(*y) == Some(Button::Programs)).count()
+        };
+        let snapshot = Snapshot::default();
+        let missing = Snapshot { problem: Some(Problem::NoDriver), ..Default::default() };
+        let without_cpu = Shown::default().toggled(Reading::Cpu);
+        for (snapshot, shown) in [(&snapshot, Shown::default()), (&missing, Shown::default()), (&snapshot, without_cpu)]
+        {
+            assert_eq!(buttons(snapshot, shown), 84);
+        }
+        assert_eq!(buttons(&snapshot, Shown::default().toggled(Reading::Memory)), 0);
+    }
+
+    #[test]
+    fn the_list_moves_no_further_than_its_ends() {
+        let rows = |count| List { rows: vec![Default::default(); count], is_known: true, ..Default::default() };
+        let snapshot = Snapshot::default();
+        let style = style(Shown::default());
+        let to = |count, first_row, by| scroll(&snapshot, &rows(count), Style { first_row, ..style }, by);
+        assert_eq!((to(100, 0, -3), to(100, 0, 4), to(100, 4, -3)), (0, 4, 1));
+        assert_eq!((to(3, 0, 5), to(0, 0, 5)), (0, 0));
+        let last = to(100, 0, 1000);
+        assert_eq!(to(100, last, 1), last);
+        assert!((85..100).contains(&last), "the last page is full: {last}");
     }
 }

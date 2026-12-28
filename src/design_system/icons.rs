@@ -34,6 +34,9 @@ const SLIDERS: &[Line] = &[
     &[(9.0, 13.0), (9.0, 19.0)],
 ];
 const BACK: &[Line] = &[&[(14.0, 6.0), (8.0, 12.0), (14.0, 18.0)]];
+const NEXT: &[Line] = &[&[(9.0, 6.0), (15.0, 12.0), (9.0, 18.0)]];
+const UP: &[Line] = &[&[(6.0, 15.0), (12.0, 9.0), (18.0, 15.0)]];
+const DOWN: &[Line] = &[&[(6.0, 9.0), (12.0, 15.0), (18.0, 9.0)]];
 
 /// Centred on (`x`, `y`).
 pub fn pin(c: &mut Canvas, x: f32, y: f32, color: Color) {
@@ -51,6 +54,19 @@ pub fn sliders(c: &mut Canvas, x: f32, y: f32, color: Color) {
 
 pub fn back(c: &mut Canvas, x: f32, y: f32, color: Color) {
     draw(c, BACK, x, y, 1.0, color);
+}
+
+/// Something opens when this is pressed.
+pub fn next(c: &mut Canvas, x: f32, y: f32, color: Color) {
+    draw(c, NEXT, x, y, 1.0, color);
+}
+
+pub fn up(c: &mut Canvas, x: f32, y: f32, color: Color) {
+    draw(c, UP, x, y, 1.0, color);
+}
+
+pub fn down(c: &mut Canvas, x: f32, y: f32, color: Color) {
+    draw(c, DOWN, x, y, 1.0, color);
 }
 
 fn draw(c: &mut Canvas, icon: &[Line], x: f32, y: f32, direction: f32, color: Color) {

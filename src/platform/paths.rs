@@ -5,7 +5,10 @@ use std::ptr::null_mut;
 use windows_sys::core::GUID;
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
-use windows_sys::Win32::UI::Shell::{FOLDERID_LocalAppData, FOLDERID_ProgramFiles, SHGetKnownFolderPath};
+use windows_sys::Win32::UI::Shell::{
+    FOLDERID_CommonStartup, FOLDERID_LocalAppData, FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_Startup,
+    SHGetKnownFolderPath,
+};
 
 pub fn system_folder() -> PathBuf {
     let mut buffer = [0u16; 260];
@@ -24,6 +27,21 @@ pub fn own_folder() -> Option<PathBuf> {
 
 pub fn local_app_data() -> Option<PathBuf> {
     known_folder(&FOLDERID_LocalAppData)
+}
+
+/// The name of the user's own folder, which no other user of this PC has.
+pub fn user() -> Option<String> {
+    Some(known_folder(&FOLDERID_Profile)?.file_name()?.to_string_lossy().into_owned())
+}
+
+/// What is in here starts when this user signs in.
+pub fn startup() -> Option<PathBuf> {
+    known_folder(&FOLDERID_Startup)
+}
+
+/// What is in here starts whoever signs in.
+pub fn common_startup() -> Option<PathBuf> {
+    known_folder(&FOLDERID_CommonStartup)
 }
 
 fn known_folder(id: &GUID) -> Option<PathBuf> {

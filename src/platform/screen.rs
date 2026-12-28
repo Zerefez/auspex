@@ -8,7 +8,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 /// The main screen.
 pub struct Screen {
     monitor: HMONITOR,
-    pub full: RECT,
     /// Without the taskbar.
     pub work: RECT,
     /// 1.0 at 100 % display scaling.
@@ -18,31 +17,44 @@ pub struct Screen {
 impl Screen {
     pub fn main() -> Self {
         let monitor = unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) };
-        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let info = areas(monitor);
         let (mut dpi, mut dpi_y) = (96, 96);
-        unsafe {
-            GetMonitorInfoW(monitor, &mut info);
-            GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut dpi_y);
-        }
-        Screen { monitor, full: info.rcMonitor, work: info.rcWork, scale: dpi as f32 / 96.0 }
+        unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut dpi_y) };
+        Screen { monitor, work: info.rcWork, scale: dpi as f32 / 96.0 }
     }
 
     /// Whether a game, video or other full-screen program has this screen.
     pub fn is_covered(&self) -> bool {
-        let window = unsafe { GetForegroundWindow() };
-        if window.is_null() || is_desktop(window) {
-            return false;
-        }
-        let mut r = RECT::default();
-        let (monitor, style) = unsafe {
-            GetWindowRect(window, &mut r);
-            (MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), GetWindowLongW(window, GWL_STYLE) as u32)
-        };
-        let f = self.full;
-        let fills = r.left <= f.left && r.top <= f.top && r.right >= f.right && r.bottom >= f.bottom;
-        // A maximized window can fill the screen too, but it keeps its title bar.
-        monitor == self.monitor && fills && style & WS_CAPTION != WS_CAPTION
+        covered() == Some(self.monitor)
     }
+}
+
+/// Whether the user is in a full-screen program, on whichever screen.
+pub fn is_full_screen_in_front() -> bool {
+    covered().is_some()
+}
+
+/// The screen that the program in front fills, if it does.
+fn covered() -> Option<HMONITOR> {
+    let window = unsafe { GetForegroundWindow() };
+    if window.is_null() || is_desktop(window) {
+        return None;
+    }
+    let mut r = RECT::default();
+    let (monitor, style) = unsafe {
+        GetWindowRect(window, &mut r);
+        (MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), GetWindowLongW(window, GWL_STYLE) as u32)
+    };
+    let f = areas(monitor).rcMonitor;
+    let fills = r.left <= f.left && r.top <= f.top && r.right >= f.right && r.bottom >= f.bottom;
+    // A maximized window can fill the screen too, but it keeps its title bar.
+    (fills && style & WS_CAPTION != WS_CAPTION).then_some(monitor)
+}
+
+fn areas(monitor: HMONITOR) -> MONITORINFO {
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    unsafe { GetMonitorInfoW(monitor, &mut info) };
+    info
 }
 
 fn is_desktop(window: HWND) -> bool {

@@ -2,10 +2,10 @@
 mod monitor;
 mod section;
 
-pub use section::Memory;
+pub use section::{amount, Memory};
 
 #[cfg(windows)]
-pub use monitor::{read_memory, MemoryMonitor};
+pub use monitor::{read_memory, usable, MemoryMonitor};
 
 use crate::design_system::Tone;
 

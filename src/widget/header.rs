@@ -18,7 +18,7 @@ const TITLE_LEFT: f32 = size::MARGIN + 20.0;
 pub fn button_at(view: View, x: f32, y: f32) -> Option<Button> {
     let extra = match view {
         View::Open => (SETTINGS_LEFT, Button::Settings),
-        View::Settings => (BACK_LEFT, Button::Back),
+        View::Settings | View::Programs => (BACK_LEFT, Button::Back),
         View::Hidden | View::Peek => return None,
     };
     if !(BUTTON_TOP..BUTTON_TOP + size::BUTTON).contains(&y) {
@@ -40,11 +40,12 @@ pub fn draw_status(c: &mut Canvas, snapshot: &Snapshot, style: Style) {
     icons::sliders(c, SETTINGS_LEFT + size::BUTTON / 2.0, MIDDLE, colors.ink);
 }
 
-pub fn draw_settings(c: &mut Canvas, style: Style) {
+/// For the pages that the user opens from the main one.
+pub fn draw_page(c: &mut Canvas, title: &str, style: Style) {
     let colors = c.colors();
     draw_shared(c, style);
     icons::back(c, BACK_LEFT + size::BUTTON / 2.0, MIDDLE, colors.ink);
-    c.text(BACK_LEFT + size::BUTTON, MIDDLE + 5.2, "Settings", text::TITLE, colors.ink);
+    c.text(BACK_LEFT + size::BUTTON, MIDDLE + 5.2, title, text::TITLE, colors.ink);
 }
 
 fn draw_shared(c: &mut Canvas, style: Style) {
@@ -74,6 +75,7 @@ mod tests {
         assert_eq!(open(100.0, 28.0), None);
         assert_eq!(open(310.0, 60.0), None);
         assert_eq!(button_at(View::Settings, 30.0, 28.0), Some(Button::Back));
+        assert_eq!(button_at(View::Programs, 30.0, 28.0), Some(Button::Back));
         assert_eq!(button_at(View::Settings, 222.0, 28.0), None);
         assert_eq!(button_at(View::Peek, 30.0, 28.0), None);
     }

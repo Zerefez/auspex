@@ -1,5 +1,5 @@
 use super::header::{self, HEADER};
-use super::{notice, Problem, Shown, Snapshot, Style};
+use super::{notice, Button, Problem, Reading, Shown, Snapshot, Style};
 use crate::design_system::tokens::size;
 use crate::design_system::Canvas;
 use tiny_skia::Pixmap;
@@ -15,8 +15,24 @@ fn notice_height(snapshot: &Snapshot) -> f32 {
 
 pub fn height(snapshot: &Snapshot, shown: Shown) -> f32 {
     let mut height = HEADER + notice_height(snapshot);
-    snapshot.visit_sections(shown, |section| height += section.height());
+    snapshot.visit_sections(shown, |_, section| height += section.height());
     height
+}
+
+pub fn button_at(snapshot: &Snapshot, shown: Shown, x: f32, y: f32) -> Option<Button> {
+    let mut top = HEADER + notice_height(snapshot);
+    if y < top {
+        return notice_height(snapshot).gt(&0.0).then(|| notice::button_at(x, y)).flatten();
+    }
+    let mut pressed = None;
+    snapshot.visit_sections(shown, |reading, section| {
+        if (top..top + section.height()).contains(&y) {
+            pressed = Some(reading);
+        }
+        top += section.height();
+    });
+    // What fills the memory is on a page of its own.
+    (pressed == Some(Reading::Memory)).then_some(Button::Programs)
 }
 
 /// The full panel: a title, then every section the user wants to see.
@@ -28,7 +44,7 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
         notice::draw(&mut c, problem, style.installing);
     }
     let mut y = HEADER + notice_height(snapshot);
-    snapshot.visit_sections(style.shown, |section| {
+    snapshot.visit_sections(style.shown, |_, section| {
         section.draw(&mut c, y);
         y += section.height();
     });

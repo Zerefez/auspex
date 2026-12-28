@@ -7,7 +7,7 @@ mod graph;
 mod meter;
 
 pub use block::{background, heading, value_with_note};
-pub use control::{on_push_button, push_button, segments, switch, Push};
+pub use control::{on_push_button, push_button, segment_at, segments, switch, Pick, Push};
 pub use gauge::{Gauge, Stat};
 pub use graph::Sample;
 pub use meter::{fraction, meter, stacked, ticks, Part};

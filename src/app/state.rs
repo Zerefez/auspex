@@ -9,6 +9,7 @@ pub enum Action {
     Toggled,
     AskedToOpen,
     AskedForSettings,
+    AskedForPrograms,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -23,14 +24,19 @@ impl State {
         match (action, self.view) {
             (Action::Hovered, View::Hidden) => State { view: View::Peek, ..self },
             (Action::MovedAway, _) if !self.pinned => hidden,
-            (Action::Clicked(Some(Button::Hide)) | Action::Toggled, View::Open | View::Settings) => hidden,
-            (Action::Clicked(Some(Button::Pin)), View::Open | View::Settings) => State { pinned: !self.pinned, ..self },
+            (Action::Clicked(Some(Button::Hide)) | Action::Toggled, view) if view.is_page() => hidden,
+            (Action::Clicked(Some(Button::Pin)), view) if view.is_page() => State { pinned: !self.pinned, ..self },
             (Action::Clicked(Some(Button::Settings)), View::Open) | (Action::AskedForSettings, _) => {
                 State { view: View::Settings, ..self }
             }
-            (Action::Clicked(Some(Button::Back)), View::Settings) => State { view: View::Open, ..self },
-            // The page's own switches do not change which page is open.
-            (Action::Clicked(_), View::Settings) => self,
+            (Action::Clicked(Some(Button::Programs)), View::Open) | (Action::AskedForPrograms, _) => {
+                State { view: View::Programs, ..self }
+            }
+            (Action::Clicked(Some(Button::Back)), View::Settings | View::Programs) => {
+                State { view: View::Open, ..self }
+            }
+            // The page's own buttons do not change which page is open.
+            (Action::Clicked(_), View::Settings | View::Programs) => self,
             (Action::Clicked(_) | Action::Toggled | Action::AskedToOpen, _) => State { view: View::Open, ..self },
             _ => self,
         }
@@ -46,6 +52,8 @@ mod tests {
     const OPEN: State = State { view: View::Open, pinned: false };
     const SETTINGS: State = State { view: View::Settings, pinned: false };
     const PINNED_SETTINGS: State = State { view: View::Settings, pinned: true };
+    const PROGRAMS: State = State { view: View::Programs, pinned: false };
+    const PINNED_PROGRAMS: State = State { view: View::Programs, pinned: true };
     const PINNED: State = State { view: View::Open, pinned: true };
 
     #[test]
@@ -77,6 +85,16 @@ mod tests {
             (SETTINGS, Action::MovedAway, HIDDEN),
             (SETTINGS, Action::AskedToOpen, OPEN),
             (PINNED_SETTINGS, Action::MovedAway, PINNED_SETTINGS),
+            (OPEN, Action::Clicked(Some(Button::Programs)), PROGRAMS),
+            (HIDDEN, Action::AskedForPrograms, PROGRAMS),
+            (SETTINGS, Action::AskedForPrograms, PROGRAMS),
+            (PROGRAMS, Action::AskedForSettings, SETTINGS),
+            (PROGRAMS, Action::Clicked(None), PROGRAMS),
+            (PROGRAMS, Action::Clicked(Some(Button::Pin)), PINNED_PROGRAMS),
+            (PROGRAMS, Action::Clicked(Some(Button::Back)), OPEN),
+            (PROGRAMS, Action::Clicked(Some(Button::Hide)), HIDDEN),
+            (PROGRAMS, Action::MovedAway, HIDDEN),
+            (PINNED_PROGRAMS, Action::MovedAway, PINNED_PROGRAMS),
         ];
         for (before, action, expected) in steps {
             assert_eq!(before.after(action), expected, "{before:?} after {action:?}");

@@ -10,6 +10,8 @@ pub struct Colors {
     pub ink: Color,
     pub muted: Color,
     pub second: Color,
+    /// Text on something that can't be used now.
+    pub faint: Color,
     pub line: Color,
     pub track: Color,
     pub cool: Color,
@@ -50,6 +52,7 @@ const DARK: Colors = Colors {
     ink: Color(0xff, 0xff, 0xff),
     muted: Color(0xa0, 0xa0, 0xa6),
     second: Color(0x96, 0x96, 0x9c),
+    faint: Color(0x5e, 0x5e, 0x66),
     line: Color(0x26, 0x26, 0x2a),
     track: Color(0x2c, 0x2c, 0x31),
     cool: Color(0x1f, 0xe0, 0xd0),
@@ -65,6 +68,7 @@ const LIGHT: Colors = Colors {
     ink: Color(0x0b, 0x0b, 0x0c),
     muted: Color(0x62, 0x62, 0x6a),
     second: Color(0x8a, 0x8a, 0x92),
+    faint: Color(0xb0, 0xb0, 0xb8),
     line: Color(0xe4, 0xe4, 0xe8),
     track: Color(0xdc, 0xdc, 0xe1),
     cool: Color(0x00, 0x8f, 0x84),
@@ -130,8 +134,9 @@ pub mod size {
     pub const BUTTON: f32 = 44.0;
     pub const METER: f32 = 3.0;
     pub const HAIRLINE: f32 = 1.0;
-    pub const SEGMENT_WIDTH: f32 = 68.0;
-    pub const SEGMENT_HEIGHT: f32 = 28.0;
+    /// Width and height of one of several choices.
+    pub const SEGMENT: (f32, f32) = (68.0, 28.0);
+    pub const SMALL_SEGMENT: (f32, f32) = (50.0, 24.0);
 }
 
 #[derive(Clone, Copy)]

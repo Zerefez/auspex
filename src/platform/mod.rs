@@ -1,16 +1,25 @@
 //! Small safe wrappers around the Windows calls that several features need.
 
 mod bus_lock;
+mod com;
 pub mod download;
+pub mod file_info;
 mod handle;
 pub mod hash;
+pub mod input;
 mod library;
+pub mod link;
 pub mod paths;
+pub mod pause;
 mod pawnio;
 pub mod process;
+pub mod processes;
 pub mod registry;
 pub mod screen;
+pub mod sound;
+pub mod tasks;
 pub mod thread;
+pub mod windows;
 
 pub use bus_lock::BusLock;
 pub use handle::Handle;

@@ -47,6 +47,11 @@ impl Canvas {
         Transform::from_scale(self.scale, self.scale)
     }
 
+    /// The nearest place on a whole pixel. Things that repeat look the same from there.
+    pub fn snap(&self, place: f32) -> f32 {
+        (place * self.scale).round() / self.scale
+    }
+
     /// Snapped to whole pixels, so edges stay sharp at any scaling. A thin line keeps at
     /// least one pixel, or it would be missing at some places when things are small.
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, c: Color) {
@@ -113,6 +118,26 @@ impl Canvas {
 
     pub fn text_width(text: &str, style: TextStyle) -> f32 {
         fonts::width(text, style)
+    }
+
+    /// Text from outside Auspex can have letters that the built-in fonts lack.
+    pub fn can_draw(text: &str) -> bool {
+        fonts::has_all(text)
+    }
+
+    /// As much of a text as fits, with dots where something is cut off.
+    pub fn text_within(text: &str, style: TextStyle, width: f32) -> String {
+        const CUT: &str = "...";
+        if Self::text_width(text, style) <= width {
+            return text.into();
+        }
+        let mut left = width - Self::text_width(CUT, style);
+        let fits = |letter: &char| {
+            left -= Self::text_width(letter.encode_utf8(&mut [0; 4]), style);
+            left >= 0.0
+        };
+        let start: String = text.chars().take_while(fits).collect();
+        start.trim_end().to_string() + CUT
     }
 
     fn blend(&mut self, x: i32, y: i32, c: Color, cover: f32) {
@@ -206,6 +231,16 @@ fn round_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_text_is_cut_to_fit() {
+        use crate::design_system::tokens::text::BODY;
+        assert_eq!(Canvas::text_within("Short", BODY, 200.0), "Short");
+        let cut = Canvas::text_within("A name that goes on and on and on", BODY, 100.0);
+        assert!(cut.starts_with("A name") && cut.ends_with("...") && !cut.ends_with(" ..."), "{cut}");
+        assert!(Canvas::text_width(&cut, BODY) <= 100.0);
+        assert!(Canvas::can_draw("Tool (x64) - 2nd") && !Canvas::can_draw("聊天") && !Canvas::can_draw("Tool®"));
+    }
 
     #[test]
     fn thin_lines_never_disappear() {

@@ -1,4 +1,4 @@
-use crate::design_system::tokens::{size, text};
+use crate::design_system::tokens::text;
 use crate::design_system::Canvas;
 
 /// A sliding on/off switch that ends at `right`. A locked one can't be changed now.
@@ -18,23 +18,44 @@ pub fn switch(c: &mut Canvas, right: f32, middle: f32, on: bool, locked: bool) {
     c.dot(if on { right - radius } else { left + radius }, middle, radius - INSET, knob);
 }
 
-/// Side by side choices, of which one is picked.
-pub fn segments(c: &mut Canvas, left: f32, middle: f32, names: &[&str], picked: usize) {
+/// How one of several choices looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pick {
+    Picked,
+    Free,
+    /// Can't be picked now.
+    Locked,
+}
+
+/// Choices side by side, each `width` by `height`.
+pub fn segments(c: &mut Canvas, left: f32, middle: f32, (width, height): (f32, f32), choices: &[(&str, Pick)]) {
     const INSET: f32 = 2.0;
     const RADIUS: f32 = 8.0;
     let colors = c.colors();
-    let top = middle - size::SEGMENT_HEIGHT / 2.0;
-    c.round_rect(left, top, names.len() as f32 * size::SEGMENT_WIDTH, size::SEGMENT_HEIGHT, RADIUS, colors.track);
-    for (i, name) in names.iter().enumerate() {
-        let x = left + i as f32 * size::SEGMENT_WIDTH;
-        if i == picked {
-            let (w, h) = (size::SEGMENT_WIDTH - 2.0 * INSET, size::SEGMENT_HEIGHT - 2.0 * INSET);
+    let top = middle - height / 2.0;
+    c.round_rect(left, top, choices.len() as f32 * width, height, RADIUS, colors.track);
+    for (i, (name, pick)) in choices.iter().enumerate() {
+        let x = left + i as f32 * width;
+        if *pick == Pick::Picked {
+            let (w, h) = (width - 2.0 * INSET, height - 2.0 * INSET);
             c.round_rect(x + INSET, top + INSET, w, h, RADIUS - INSET, colors.ink);
         }
-        let ink = if i == picked { colors.surface } else { colors.muted };
-        let indent = (size::SEGMENT_WIDTH - Canvas::text_width(name, text::CAPTION)) / 2.0;
+        let ink = match pick {
+            Pick::Picked => colors.surface,
+            // One alone is not a choice but a button.
+            Pick::Free if choices.len() == 1 => colors.ink,
+            Pick::Free => colors.muted,
+            Pick::Locked => colors.faint,
+        };
+        let indent = (width - Canvas::text_width(name, text::CAPTION)) / 2.0;
         c.text(x + indent, middle + 4.6, name, text::CAPTION, ink);
     }
+}
+
+/// Which of `count` choices, each `width` wide, is at `x`.
+pub fn segment_at(left: f32, width: f32, count: usize, x: f32) -> Option<usize> {
+    let place = ((x - left) / width).floor();
+    (0.0..count as f32).contains(&place).then_some(place as usize)
 }
 
 const PUSH_WIDTH: f32 = 84.0;
