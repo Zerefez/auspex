@@ -1,14 +1,14 @@
-use crate::design_system::tokens::{color, size, text};
+use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Palette, Tone};
 
 const RIGHT: f32 = size::PANEL_WIDTH - size::MARGIN;
 
 /// Fills a block's area and separates it from the one above.
 pub fn background(c: &mut Canvas, y: f32, width: f32, height: f32, tone: Tone) -> Palette {
-    let palette = tone.palette();
+    let palette = tone.palette(c.colors());
     c.rect(0.0, y, width, height, palette.fill);
     if tone != Tone::Hot {
-        c.rect(0.0, y, width, size::HAIRLINE, color::LINE);
+        c.rect(0.0, y, width, size::HAIRLINE, c.colors().line);
     }
     palette
 }

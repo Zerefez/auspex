@@ -27,6 +27,14 @@ const PIN: &[Line] = &[
 const HIDE: &[Line] =
     &[&[(4.0, 12.0), (15.0, 12.0)], &[(11.0, 7.0), (16.0, 12.0), (11.0, 17.0)], &[(20.0, 5.0), (20.0, 19.0)]];
 
+const SLIDERS: &[Line] = &[
+    &[(4.0, 8.0), (20.0, 8.0)],
+    &[(15.0, 5.0), (15.0, 11.0)],
+    &[(4.0, 16.0), (20.0, 16.0)],
+    &[(9.0, 13.0), (9.0, 19.0)],
+];
+const BACK: &[Line] = &[&[(14.0, 6.0), (8.0, 12.0), (14.0, 18.0)]];
+
 /// Centred on (`x`, `y`).
 pub fn pin(c: &mut Canvas, x: f32, y: f32, color: Color) {
     draw(c, PIN, x, y, 1.0, color);
@@ -35,6 +43,14 @@ pub fn pin(c: &mut Canvas, x: f32, y: f32, color: Color) {
 /// An arrow into the screen edge; `direction` is 1.0 for right and -1.0 for left.
 pub fn hide(c: &mut Canvas, x: f32, y: f32, direction: f32, color: Color) {
     draw(c, HIDE, x, y, direction, color);
+}
+
+pub fn sliders(c: &mut Canvas, x: f32, y: f32, color: Color) {
+    draw(c, SLIDERS, x, y, 1.0, color);
+}
+
+pub fn back(c: &mut Canvas, x: f32, y: f32, color: Color) {
+    draw(c, BACK, x, y, 1.0, color);
 }
 
 fn draw(c: &mut Canvas, icon: &[Line], x: f32, y: f32, direction: f32, color: Color) {

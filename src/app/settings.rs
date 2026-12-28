@@ -1,4 +1,5 @@
-use crate::design_system::Side;
+use crate::design_system::{Side, Theme};
+use crate::widget::{Reading, Shown};
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -7,11 +8,19 @@ pub struct Settings {
     /// From 0 (top of the screen) to 1 (bottom).
     pub height: f32,
     pub over_full_screen: bool,
+    pub theme: Theme,
+    pub shown: Shown,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { side: Side::Right, height: 0.5, over_full_screen: false }
+        Settings {
+            side: Side::Right,
+            height: 0.5,
+            over_full_screen: false,
+            theme: Theme::default(),
+            shown: Shown::default(),
+        }
     }
 }
 
@@ -36,6 +45,11 @@ impl Settings {
                 ("side", "right") => s.side = Side::Right,
                 ("height", v) => s.height = v.parse().ok().filter(|h| (0.0..=1.0).contains(h)).unwrap_or(s.height),
                 ("over_full_screen", v) => s.over_full_screen = v == "true",
+                ("theme", v) => s.theme = named(&Theme::ALL, Theme::name, v).unwrap_or(s.theme),
+                ("hide", v) => {
+                    let names = v.split(',').filter_map(|name| named(&Reading::ALL, Reading::name, name.trim()));
+                    s.shown = names.fold(s.shown, |shown, r| if shown.has(r) { shown.toggled(r) } else { shown });
+                }
                 _ => {}
             }
         }
@@ -44,8 +58,19 @@ impl Settings {
 
     fn to_text(&self) -> String {
         let side = if self.side == Side::Left { "left" } else { "right" };
-        format!("side = {side}\nheight = {}\nover_full_screen = {}\n", self.height, self.over_full_screen)
+        let hidden: Vec<_> = Reading::ALL.into_iter().filter(|r| !self.shown.has(*r)).map(Reading::name).collect();
+        format!(
+            "side = {side}\nheight = {}\nover_full_screen = {}\ntheme = {}\nhide = {}\n",
+            self.height,
+            self.over_full_screen,
+            self.theme.name(),
+            hidden.join(", ")
+        )
     }
+}
+
+fn named<T: Copy>(all: &[T], name: fn(T) -> &'static str, text: &str) -> Option<T> {
+    all.iter().copied().find(|item| name(*item) == text)
 }
 
 #[cfg(test)]
@@ -54,7 +79,8 @@ mod tests {
 
     #[test]
     fn survives_a_round_trip() {
-        let s = Settings { side: Side::Left, height: 0.25, over_full_screen: true };
+        let shown = Shown::default().toggled(Reading::Fans).toggled(Reading::Memory);
+        let s = Settings { side: Side::Left, height: 0.25, over_full_screen: true, theme: Theme::Light, shown };
         assert_eq!(Settings::parse(&s.to_text()), s);
     }
 
@@ -62,5 +88,20 @@ mod tests {
     fn ignores_nonsense() {
         assert_eq!(Settings::parse("height = 7\nside = up\nhello"), Settings::default());
         assert_eq!(Settings::parse("height = NaN"), Settings::default());
+        assert_eq!(Settings::parse("theme = pink\nhide = Disk, , cpu"), Settings::default());
+    }
+
+    #[test]
+    fn a_file_from_before_themes_still_loads() {
+        let s = Settings::parse("side = left\nheight = 0.25\nover_full_screen = false\n");
+        assert_eq!(s, Settings { side: Side::Left, height: 0.25, ..Default::default() });
+    }
+
+    #[test]
+    fn something_always_stays_visible() {
+        let s = Settings::parse("hide = CPU, GPU, Fans, RAM, Power");
+        assert!(Reading::ALL.into_iter().any(|r| s.shown.has(r)));
+        let twice = Settings::parse("hide = CPU, CPU");
+        assert!(!twice.shown.has(Reading::Cpu));
     }
 }

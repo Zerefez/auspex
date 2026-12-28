@@ -6,6 +6,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
     ShowOrHide,
+    Settings,
     LeftEdge,
     OverFullScreen,
     StartWithWindows,
@@ -24,6 +25,7 @@ pub struct Checked {
 pub fn show(owner: HWND, checked: Checked) -> Option<Choice> {
     let items = [
         (Choice::ShowOrHide, if checked.open { "Hide" } else { "Open" }, false),
+        (Choice::Settings, "Settings", false),
         (Choice::LeftEdge, "Left screen edge", checked.left_edge),
         (Choice::OverFullScreen, "Show over full-screen apps", checked.over_full_screen),
         (Choice::StartWithWindows, "Start with Windows", checked.start_with_windows),

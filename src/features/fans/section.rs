@@ -1,6 +1,6 @@
 use super::BoardFans;
 use crate::design_system::components::{background, fraction, heading, meter};
-use crate::design_system::tokens::{color, size, text};
+use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Tone};
 use crate::features::format::rpm;
 use crate::features::gpu::GpuReading;
@@ -56,7 +56,7 @@ impl Section for Fans<'_> {
             let ink = if turning { p.ink } else { p.muted };
             c.text(x, y + 61.0, &rpm(speed), text::VALUE, ink);
             c.text(x, y + 80.0, name, text::CAPTION, p.muted);
-            meter(c, x, y + 91.0, width, fill, color::TRACK, color::COOL);
+            meter(c, x, y + 91.0, width, fill, p.track, p.mark);
         }
     }
 }

@@ -1,6 +1,5 @@
-use super::placement::Area;
+use super::placement::{Area, Spot};
 use super::surface::Surface;
-use crate::design_system::Side;
 use crate::platform::screen::{self, Screen};
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
@@ -8,13 +7,6 @@ use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
 
 const SLIDE: Duration = Duration::from_millis(200);
-
-/// Where on the edge the widget sits.
-#[derive(Clone, Copy)]
-pub struct Spot {
-    pub side: Side,
-    pub height: f32,
-}
 
 /// Puts pictures on the screen and moves them. Knows nothing about what they show.
 pub struct Stage {
@@ -47,6 +39,13 @@ impl Stage {
         self.surface.as_ref().map_or(0, |s| s.size().0)
     }
 
+    /// The top and bottom edge of the current picture on the screen.
+    pub fn edges(&self, spot: Spot) -> (i32, i32) {
+        let size = self.surface.as_ref().map_or((0, 0), Surface::size);
+        let top = self.area().place(spot, size, size.0).y;
+        (top, top + size.1)
+    }
+
     /// Forgets the screen's size and the picture made for it.
     pub fn reset(&mut self) {
         self.screen = Screen::main();
@@ -77,7 +76,7 @@ impl Stage {
 
     fn show_part(&self, spot: Spot, width: i32) {
         if let Some(surface) = &self.surface {
-            surface.show(self.window, self.area().place(spot.side, spot.height, surface.size(), width), width);
+            surface.show(self.window, self.area().place(spot, surface.size(), width), width);
         }
     }
 

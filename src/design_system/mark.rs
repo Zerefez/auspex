@@ -1,7 +1,7 @@
 //! The app's icon: a scanner's sweep inside a ring, in chrome on black.
 
 use super::icons::polyline;
-use super::tokens::color::{CHROME, SURFACE};
+use super::tokens::{Theme, CHROME};
 use super::Canvas;
 
 const GRID: f32 = 48.0;
@@ -14,10 +14,11 @@ const SWEEP: f32 = 60.0;
 
 /// `size` is the width and height in screen pixels.
 pub fn mark(size: u32) -> Canvas {
-    let mut c = Canvas::new(GRID, GRID, size as f32 / GRID);
-    c.round_rect(0.0, 0.0, GRID, GRID, CORNER, SURFACE);
+    let mut c = Canvas::new(GRID, GRID, size as f32 / GRID, Theme::Dark);
+    let black = c.colors().surface;
+    c.round_rect(0.0, 0.0, GRID, GRID, CORNER, black);
     chrome(&mut c, &arc(OUTER, 0.0, 360.0));
-    c.dot(CENTER, CENTER, INNER, SURFACE);
+    c.dot(CENTER, CENTER, INNER, black);
     // Ends inside the ring, so no seam shows between them.
     let mut sweep = arc((OUTER + INNER) / 2.0, STRAIGHT_UP, SWEEP);
     sweep.push((CENTER, CENTER));

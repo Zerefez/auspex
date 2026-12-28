@@ -8,8 +8,8 @@ use tiny_skia::Pixmap;
 
 /// A narrow rail with one number per feature.
 pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
-    let cells = snapshot.cells();
-    let mut c = Canvas::new(size::RAIL_WIDTH, cells.len() as f32 * size::RAIL_CELL, style.scale);
+    let cells = snapshot.cells(style.shown);
+    let mut c = Canvas::new(size::RAIL_WIDTH, cells.len() as f32 * size::RAIL_CELL, style.scale, style.theme);
     for (i, cell) in cells.iter().enumerate() {
         draw_cell(&mut c, i as f32 * size::RAIL_CELL, cell);
     }

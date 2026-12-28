@@ -3,29 +3,85 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Color(pub u8, pub u8, pub u8);
 
-pub mod color {
-    use super::Color;
-
-    pub const SURFACE: Color = Color(0x0b, 0x0b, 0x0c);
-    pub const INK: Color = Color(0xff, 0xff, 0xff);
-    pub const MUTED: Color = Color(0xa0, 0xa0, 0xa6);
-    pub const SECOND: Color = Color(0x96, 0x96, 0x9c);
-    pub const LINE: Color = Color(0x26, 0x26, 0x2a);
-    pub const TRACK: Color = Color(0x2c, 0x2c, 0x31);
-    pub const COOL: Color = Color(0x1f, 0xe0, 0xd0);
-    pub const WARM: Color = Color(0xff, 0x9a, 0x1f);
-    pub const HOT: Color = Color(0xff, 0x33, 0x54);
-    pub const HOT_TRACK: Color = Color(0xc2, 0x29, 0x42);
-
-    /// Polished metal from top to bottom: sky, a dark horizon, then light ground.
-    pub const CHROME: [(f32, Color); 5] = [
-        (0.0, Color(0xff, 0xff, 0xff)),
-        (0.45, Color(0xc8, 0xc8, 0xce)),
-        (0.52, Color(0x78, 0x78, 0x80)),
-        (0.6, Color(0xb0, 0xb0, 0xb8)),
-        (1.0, Color(0xf4, 0xf4, 0xf8)),
-    ];
+/// The colours of one theme.
+#[derive(Debug, PartialEq)]
+pub struct Colors {
+    pub surface: Color,
+    pub ink: Color,
+    pub muted: Color,
+    pub second: Color,
+    pub line: Color,
+    pub track: Color,
+    pub cool: Color,
+    pub warm: Color,
+    pub hot: Color,
+    pub hot_track: Color,
+    /// Text and marks on a block filled with `hot`.
+    pub on_hot: Color,
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Theme {
+    #[default]
+    Dark,
+    Light,
+}
+
+impl Theme {
+    pub const ALL: [Theme; 2] = [Theme::Dark, Theme::Light];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Theme::Dark => "Dark",
+            Theme::Light => "Light",
+        }
+    }
+
+    pub fn colors(self) -> &'static Colors {
+        match self {
+            Theme::Dark => &DARK,
+            Theme::Light => &LIGHT,
+        }
+    }
+}
+
+const DARK: Colors = Colors {
+    surface: Color(0x0b, 0x0b, 0x0c),
+    ink: Color(0xff, 0xff, 0xff),
+    muted: Color(0xa0, 0xa0, 0xa6),
+    second: Color(0x96, 0x96, 0x9c),
+    line: Color(0x26, 0x26, 0x2a),
+    track: Color(0x2c, 0x2c, 0x31),
+    cool: Color(0x1f, 0xe0, 0xd0),
+    warm: Color(0xff, 0x9a, 0x1f),
+    hot: Color(0xff, 0x33, 0x54),
+    hot_track: Color(0xc2, 0x29, 0x42),
+    on_hot: Color(0x0b, 0x0b, 0x0c),
+};
+
+/// Teal and orange are darker here, or they would fade into the white.
+const LIGHT: Colors = Colors {
+    surface: Color(0xfb, 0xfb, 0xfc),
+    ink: Color(0x0b, 0x0b, 0x0c),
+    muted: Color(0x62, 0x62, 0x6a),
+    second: Color(0x8a, 0x8a, 0x92),
+    line: Color(0xe4, 0xe4, 0xe8),
+    track: Color(0xdc, 0xdc, 0xe1),
+    cool: Color(0x00, 0x8f, 0x84),
+    warm: Color(0xb8, 0x5c, 0x00),
+    hot: Color(0xff, 0x33, 0x54),
+    hot_track: Color(0xc2, 0x29, 0x42),
+    on_hot: Color(0x0b, 0x0b, 0x0c),
+};
+
+/// The icon's polished metal, from top to bottom: sky, a dark horizon, light ground.
+pub const CHROME: [(f32, Color); 5] = [
+    (0.0, Color(0xff, 0xff, 0xff)),
+    (0.45, Color(0xc8, 0xc8, 0xce)),
+    (0.52, Color(0x78, 0x78, 0x80)),
+    (0.6, Color(0xb0, 0xb0, 0xb8)),
+    (1.0, Color(0xf4, 0xf4, 0xf8)),
+];
 
 pub mod size {
     pub const STRIP_WIDTH: f32 = 3.0;
@@ -43,6 +99,8 @@ pub mod size {
     pub const BUTTON: f32 = 44.0;
     pub const METER: f32 = 3.0;
     pub const HAIRLINE: f32 = 1.0;
+    pub const SEGMENT_WIDTH: f32 = 60.0;
+    pub const SEGMENT_HEIGHT: f32 = 28.0;
 }
 
 #[derive(Clone, Copy)]
@@ -68,6 +126,7 @@ pub mod text {
     }
 
     pub const TITLE: TextStyle = style(Weight::Bold, 15.0, 0.0);
+    pub const BODY: TextStyle = style(Weight::Regular, 14.0, 0.0);
     pub const CAPTION: TextStyle = style(Weight::Regular, 13.0, 0.0);
     pub const DISPLAY: TextStyle = style(Weight::Medium, 60.0, -0.05);
     pub const VALUE_LARGE: TextStyle = style(Weight::Medium, 24.0, -0.03);

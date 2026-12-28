@@ -117,6 +117,12 @@ unsafe extern "system" fn handle(window: HWND, message: u32, w: WPARAM, l: LPARA
         }
         WM_RBUTTONUP => open_menu(window),
         TRAY if l as u32 == WM_RBUTTONUP => open_menu(window),
+        WM_LBUTTONUP => {
+            let result = with_app(|app| app.controller.release(l as i16 as i32, (l >> 16) as i16 as i32));
+            ReleaseCapture();
+            report(window, result);
+            return 0;
+        }
         _ => {}
     }
     match with_app(|app| app.handle(window, message, w, l)) {
@@ -133,12 +139,21 @@ fn open_menu(window: HWND) {
             unsafe { DestroyWindow(window) };
         }
         Some(choice) => {
-            if let Some(Err(why)) = with_app(|app| app.controller.choose(choice)) {
-                let text = wide(&format!("Could not change this setting.\n\n{why}"));
-                unsafe { MessageBoxW(window, text.as_ptr(), wide("Auspex").as_ptr(), MB_ICONWARNING) };
+            // The mouse left the widget for the menu, which must not close what was just opened.
+            if matches!(choice, Choice::ShowOrHide | Choice::Settings) {
+                unsafe { KillTimer(window, AWAY.0) };
             }
+            report(window, with_app(|app| app.controller.choose(choice)));
         }
         None => {}
+    }
+}
+
+/// The message box also handles messages of its own, so the app must be free here too.
+fn report(window: HWND, result: Option<std::io::Result<()>>) {
+    if let Some(Err(why)) = result {
+        let text = wide(&format!("Could not change this setting.\n\n{why}"));
+        unsafe { MessageBoxW(window, text.as_ptr(), wide("Auspex").as_ptr(), MB_ICONWARNING) };
     }
 }
 
@@ -155,10 +170,6 @@ impl App {
             WM_LBUTTONDOWN => {
                 unsafe { SetCapture(window) };
                 self.controller.press();
-            }
-            WM_LBUTTONUP => {
-                self.controller.release(l as i16 as i32, (l >> 16) as i16 as i32);
-                unsafe { ReleaseCapture() };
             }
             WM_DISPLAYCHANGE | WM_DPICHANGED => self.controller.screen_changed(),
             WM_SETTINGCHANGE if w as u32 == SPI_SETWORKAREA => self.controller.screen_changed(),

@@ -1,4 +1,4 @@
-use crate::design_system::tokens::{color, size, text, Color};
+use crate::design_system::tokens::{size, text, Color};
 use crate::design_system::{Canvas, Palette};
 
 /// `value` as a part of `whole`, from 0 to 1. A missing value draws as empty.
@@ -44,7 +44,7 @@ pub struct Part {
 pub fn stacked(c: &mut Canvas, y: f32, parts: &[Part]) {
     const HEIGHT: f32 = 10.0;
     const GAP: f32 = 2.0;
-    c.rect(size::MARGIN, y, size::CONTENT, HEIGHT, color::TRACK);
+    c.rect(size::MARGIN, y, size::CONTENT, HEIGHT, c.colors().track);
     let (mut bar_x, mut legend_x) = (size::MARGIN, size::MARGIN);
     for part in parts {
         let width = size::CONTENT * part.fill;
@@ -56,7 +56,8 @@ pub fn stacked(c: &mut Canvas, y: f32, parts: &[Part]) {
 
 fn legend(c: &mut Canvas, x: f32, baseline: f32, part: &Part) -> f32 {
     const SWATCH: f32 = 8.0;
+    let colors = c.colors();
     c.rect(x, baseline - 8.5, SWATCH, SWATCH, part.color);
-    let end = c.text(x + SWATCH + 6.0, baseline, part.name, text::CAPTION, color::MUTED);
-    c.text(end + 5.0, baseline, &part.value, text::CAPTION, color::INK) + 18.0
+    let end = c.text(x + SWATCH + 6.0, baseline, part.name, text::CAPTION, colors.muted);
+    c.text(end + 5.0, baseline, &part.value, text::CAPTION, colors.ink) + 18.0
 }

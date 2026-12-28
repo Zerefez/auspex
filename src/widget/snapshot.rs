@@ -1,3 +1,4 @@
+use super::{Reading, Shown};
 use crate::design_system::Tone;
 use crate::features::cpu::CpuReading;
 use crate::features::fans::{BoardFans, Fans};
@@ -18,6 +19,8 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub const NO_CPU_SENSORS: &str = "No CPU sensors";
+
     fn power(&self) -> Power<'_> {
         Power { cpu: &self.cpu, gpu: &self.gpu }
     }
@@ -26,24 +29,34 @@ impl Snapshot {
         Fans { board: &self.fans, gpu: &self.gpu }
     }
 
+    fn section<T>(&self, reading: Reading, work: impl FnOnce(&dyn Section) -> T) -> T {
+        match reading {
+            Reading::Cpu => work(&self.cpu),
+            Reading::Gpu => work(&self.gpu),
+            Reading::Fans => work(&self.all_fans()),
+            Reading::Memory => work(&self.memory),
+            Reading::Power => work(&self.power()),
+        }
+    }
+
     /// From top to bottom in the open panel.
-    pub fn visit_sections(&self, mut visit: impl FnMut(&dyn Section)) {
-        visit(&self.cpu);
-        visit(&self.gpu);
-        visit(&self.all_fans());
-        visit(&self.memory);
-        visit(&self.power());
+    pub fn visit_sections(&self, shown: Shown, mut visit: impl FnMut(&dyn Section)) {
+        for reading in Reading::ALL.into_iter().filter(|r| shown.has(*r)) {
+            self.section(reading, &mut visit);
+        }
     }
 
-    /// From top to bottom in the peek rail. The strip shows all but the last.
-    pub fn cells(&self) -> [Cell; 5] {
-        [self.cpu.cell(), self.gpu.cell(), self.memory.cell(), self.power().cell(), self.all_fans().cell()]
+    /// From top to bottom in the peek rail. The strip shows the first few.
+    pub fn cells(&self, shown: Shown) -> Vec<Cell> {
+        const ORDER: [Reading; 5] = [Reading::Cpu, Reading::Gpu, Reading::Memory, Reading::Power, Reading::Fans];
+        ORDER.into_iter().filter(|r| shown.has(*r)).map(|r| self.section(r, |section| section.cell())).collect()
     }
 
-    /// The most serious tone, and what to say about it.
+    /// The most serious tone, and what to say about it. Readings the user has turned
+    /// off count too, so the widget never says all is well when it is not.
     pub fn status(&self) -> (Tone, &'static str) {
         let mut worst = (Tone::Cool, self.problem.unwrap_or("Running cool"));
-        self.visit_sections(|section| {
+        self.visit_sections(Shown::default(), |section| {
             let tone = section.cell().tone;
             if let Some(alert) = section.alert().filter(|_| tone > worst.0) {
                 worst = (tone, alert);
@@ -66,5 +79,12 @@ mod tests {
         assert_eq!(s.status(), (Tone::Hot, "GPU too hot"));
         s.gpu.tone = Tone::Warm;
         assert_eq!(s.status(), (Tone::Warm, "CPU running warm"));
+    }
+
+    #[test]
+    fn only_chosen_readings_are_listed() {
+        let shown = Shown::default().toggled(Reading::Gpu).toggled(Reading::Fans);
+        let labels: Vec<_> = Snapshot::default().cells(shown).iter().map(|cell| cell.label).collect();
+        assert_eq!(labels, ["CPU", "RAM", "Power"]);
     }
 }

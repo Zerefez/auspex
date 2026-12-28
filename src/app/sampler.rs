@@ -94,7 +94,7 @@ impl Sensors {
             gpu: self.gpu.read(),
             memory: self.memory.read(),
             fans: self.fans.read(),
-            problem: (!self.cpu.works()).then_some("CPU sensors unavailable"),
+            problem: (!self.cpu.works()).then_some(Snapshot::NO_CPU_SENSORS),
         }
     }
 }

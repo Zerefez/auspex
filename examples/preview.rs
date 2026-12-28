@@ -1,12 +1,12 @@
 //! Saves every state as a PNG, with sample values: cargo run --example preview -- <folder>
 
 use auspex::design_system::components::Sample;
-use auspex::design_system::{Side, Tone};
+use auspex::design_system::{Side, Theme, Tone};
 use auspex::features::cpu::CpuReading;
 use auspex::features::fans::BoardFans;
 use auspex::features::gpu::GpuReading;
 use auspex::features::memory::MemoryReading;
-use auspex::widget::{render, Snapshot, Style, View};
+use auspex::widget::{render, Reading, Shown, Snapshot, Style, View};
 
 fn history(now: f64) -> Vec<Sample> {
     let celsius = |age: f32| now as f32 - age * 0.12 + (age * 0.7).sin() * 1.6;
@@ -51,19 +51,30 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
 
 fn main() {
     let folder = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
-    let missing = Snapshot { problem: Some("PawnIO is not installed"), ..Default::default() };
+    let missing = Snapshot { problem: Some(Snapshot::NO_CPU_SENSORS), ..Default::default() };
     let states = [
         ("cool", sample(0.0, (58.0, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)),
         ("warm", sample(0.6, (82.0, Tone::Warm), (73.0, Tone::Cool), Tone::Cool)),
         ("hot", sample(1.0, (93.0, Tone::Hot), (78.0, Tone::Warm), Tone::Warm)),
         ("missing", missing),
     ];
+    let few = Shown::default().toggled(Reading::Gpu).toggled(Reading::Fans);
+    let one = Reading::ALL[..4].iter().copied().fold(Shown::default(), Shown::toggled);
+    let choices = [("all", Shown::default()), ("few", few), ("one", one)];
     for (name, snapshot) in &states {
-        for view in [View::Hidden, View::Peek, View::Open] {
+        for view in [View::Hidden, View::Peek, View::Open, View::Settings] {
             for (side, scale) in [(Side::Right, 1.0), (Side::Left, 1.0), (Side::Right, 1.5)] {
-                let picture = render(view, snapshot, Style { side, scale, pinned: *name == "warm" });
-                let file = format!("{name}-{view:?}-{side:?}-{:.0}.png", scale * 100.0).to_lowercase();
-                picture.save_png(folder.join(file)).expect("could not save");
+                for theme in Theme::ALL {
+                    for (count, shown) in choices {
+                        let flag = *name == "warm";
+                        let style = Style { side, scale, pinned: flag, theme, shown, starts_with_windows: flag };
+                        let picture = render(view, snapshot, style);
+                        let percent = scale * 100.0;
+                        let file =
+                            format!("{theme:?}-{name}-{view:?}-{count}-{side:?}-{percent:.0}.png").to_lowercase();
+                        picture.save_png(folder.join(file)).expect("could not save");
+                    }
+                }
             }
         }
     }

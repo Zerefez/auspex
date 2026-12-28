@@ -9,6 +9,17 @@ pub struct Area {
     pub bottom: i32,
 }
 
+/// Where on the edge the widget sits.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    pub side: Side,
+    /// The middle of the widget, from 0 (top) to 1 (bottom).
+    pub height: f32,
+    /// Overrules `height`. Pages differ in size, so without this the panel would
+    /// move away from under the mouse when the user goes to another page.
+    pub top: Option<i32>,
+}
+
 /// Where a picture goes, and which part of it shows while it slides in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placement {
@@ -18,11 +29,11 @@ pub struct Placement {
 }
 
 impl Area {
-    /// `height` is where the middle of the widget sits, from 0 (top) to 1 (bottom).
-    pub fn place(&self, side: Side, height: f32, picture: (i32, i32), visible: i32) -> Placement {
+    pub fn place(&self, spot: Spot, picture: (i32, i32), visible: i32) -> Placement {
         let lowest = (self.bottom - picture.1).max(self.top);
-        let y = (self.y_at(height) - picture.1 / 2).clamp(self.top, lowest);
-        match side {
+        let wanted = spot.top.unwrap_or_else(|| self.y_at(spot.height) - picture.1 / 2);
+        let y = wanted.clamp(self.top, lowest);
+        match spot.side {
             Side::Right => Placement { x: self.right - visible, y, picture_x: 0 },
             Side::Left => Placement { x: self.left, y, picture_x: picture.0 - visible },
         }
@@ -45,20 +56,33 @@ mod tests {
 
     const SCREEN: Area = Area { left: 0, top: 0, right: 2560, bottom: 1440 };
 
+    fn at(side: Side, height: f32) -> Spot {
+        Spot { side, height, top: None }
+    }
+
+    #[test]
+    fn a_held_top_edge_stays_where_it_is() {
+        let held = Spot { top: Some(373), ..at(Side::Right, 0.5) };
+        assert_eq!(SCREEN.place(held, (340, 694), 340).y, 373);
+        assert_eq!(SCREEN.place(held, (340, 488), 340).y, 373);
+        let near_the_bottom = Spot { top: Some(900), ..held };
+        assert_eq!(SCREEN.place(near_the_bottom, (340, 694), 340).y, 746);
+    }
+
     #[test]
     fn slides_out_of_either_edge() {
-        let half_open = SCREEN.place(Side::Right, 0.5, (340, 694), 170);
+        let half_open = SCREEN.place(at(Side::Right, 0.5), (340, 694), 170);
         assert_eq!(half_open, Placement { x: 2390, y: 373, picture_x: 0 });
-        let half_open = SCREEN.place(Side::Left, 0.5, (340, 694), 170);
+        let half_open = SCREEN.place(at(Side::Left, 0.5), (340, 694), 170);
         assert_eq!(half_open, Placement { x: 0, y: 373, picture_x: 170 });
     }
 
     #[test]
     fn stays_on_the_screen() {
-        assert_eq!(SCREEN.place(Side::Right, 0.0, (340, 694), 340).y, 0);
-        assert_eq!(SCREEN.place(Side::Right, 1.0, (340, 694), 340).y, 746);
+        assert_eq!(SCREEN.place(at(Side::Right, 0.0), (340, 694), 340).y, 0);
+        assert_eq!(SCREEN.place(at(Side::Right, 1.0), (340, 694), 340).y, 746);
         let small = Area { bottom: 600, ..SCREEN };
-        assert_eq!(small.place(Side::Right, 0.5, (340, 694), 340).y, 0);
+        assert_eq!(small.place(at(Side::Right, 0.5), (340, 694), 340).y, 0);
     }
 
     #[test]

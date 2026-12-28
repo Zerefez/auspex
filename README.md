@@ -11,8 +11,11 @@ It needs the PawnIO driver from https://pawnio.eu and administrator rights, beca
 | Rest the mouse on the strip at the screen edge | See the main numbers |
 | Click | Open the full panel |
 | Click the pin | Keep the panel open |
+| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme, pick which readings to show, see the version |
 | Drag up or down | Move the widget along the edge |
-| Right-click the widget or its icon by the clock | Change edge, start with Windows, quit |
+| Right-click the widget or its icon by the clock | Open settings, change edge, start with Windows, quit |
+
+The last reading can't be turned off. A reading that is off still warns in the panel's title when it runs hot.
 
 Colour shows status: teal is normal, orange is warm, and a filled red block is too hot. The CPU turns orange at 76 °C and red at 89 °C, the GPU at 76 and 85 °C, and RAM at 80 and 92 %.
 
@@ -25,7 +28,7 @@ Each layer may only use the ones below it.
 ```
 src/
   app/              the window, the sensor thread, settings, dragging and sliding
-  widget/           the hidden, peek and open states, put together from features
+  widget/           the hidden, peek, open and settings states, put together from features
   features/         one folder per reading or action
     cpu/ gpu/ memory/ fans/ power/    sensor + reading + its part of the panel
     tray/ startup/
@@ -39,7 +42,7 @@ examples/preview.rs saves every state as a picture
 
 **Change the icon:** `design_system/mark.rs`, then `cargo run --example icon`.
 
-**Add a reading:** make a folder in `features/`, implement `Section` for it, and list it in `widget/snapshot.rs`.
+**Add a reading:** make a folder in `features/`, implement `Section` for it, and list it in `widget/shown.rs` and `widget/snapshot.rs`.
 
 **Add your motherboard:** list its fan headers in `features/fans/board.rs`.
 

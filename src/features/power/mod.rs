@@ -1,5 +1,5 @@
 use crate::design_system::components::{background, fraction, stacked, value_with_note, Part};
-use crate::design_system::tokens::{color, size, Color};
+use crate::design_system::tokens::{size, Color};
 use crate::design_system::{Canvas, Tone};
 use crate::features::cpu::CpuReading;
 use crate::features::format::number;
@@ -51,7 +51,8 @@ impl Section for Power<'_> {
     fn draw(&self, c: &mut Canvas, y: f32) {
         let p = background(c, y, size::PANEL_WIDTH, HEIGHT, Tone::Cool);
         value_with_note(c, y + 36.0, "Power", &number(self.total(), 0, " W"), "CPU + GPU", &p);
-        let parts = [self.part("CPU", self.cpu.watts, color::INK), self.part("GPU", self.gpu.watts, color::SECOND)];
+        let colors = c.colors();
+        let parts = [self.part("CPU", self.cpu.watts, colors.ink), self.part("GPU", self.gpu.watts, colors.second)];
         stacked(c, y + 51.0, &parts);
     }
 }

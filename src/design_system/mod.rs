@@ -10,4 +10,5 @@ mod tone;
 
 pub use canvas::{Canvas, Side};
 pub use mark::mark;
+pub use tokens::Theme;
 pub use tone::{Palette, Tone};

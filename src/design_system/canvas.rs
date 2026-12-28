@@ -1,5 +1,5 @@
 use super::fonts;
-use super::tokens::{color, size, Color, TextStyle};
+use super::tokens::{size, Color, Colors, TextStyle, Theme};
 use tiny_skia::{
     FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Mask, Paint, Path, PathBuilder, Pixmap, Point, Rect,
     SpreadMode, Stroke, Transform,
@@ -19,6 +19,7 @@ pub struct Canvas {
     scale: f32,
     width: f32,
     height: f32,
+    colors: &'static Colors,
 }
 
 fn paint(c: Color, alpha: f32) -> Paint<'static> {
@@ -28,10 +29,15 @@ fn paint(c: Color, alpha: f32) -> Paint<'static> {
 }
 
 impl Canvas {
-    pub fn new(width: f32, height: f32, scale: f32) -> Self {
+    pub fn new(width: f32, height: f32, scale: f32, theme: Theme) -> Self {
         let whole = |v: f32| ((v * scale).round() as u32).max(1);
         let pixels = Pixmap::new(whole(width), whole(height)).expect("the size is never zero");
-        Canvas { pixels, scale, width, height }
+        Canvas { pixels, scale, width, height, colors: theme.colors() }
+    }
+
+    /// The colours to draw this picture with.
+    pub fn colors(&self) -> &'static Colors {
+        self.colors
     }
 
     pub fn into_pixels(self) -> Pixmap {
@@ -143,7 +149,7 @@ impl Canvas {
         let width = self.width + OUTSIDE - half;
         if let Some(path) = round_path(left, half, width, self.height - 2.0 * half, corners) {
             let stroke = Stroke { width: 2.0 * half, ..Default::default() };
-            self.pixels.stroke_path(&path, &paint(color::INK, 0.14), &stroke, self.to_screen(), None);
+            self.pixels.stroke_path(&path, &paint(self.colors.ink, 0.14), &stroke, self.to_screen(), None);
         }
     }
 }
