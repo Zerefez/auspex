@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Fixed, so a new Rust version can't break the checks by itself.
+  RUST_VERSION: 1.101.0
+
+jobs:
+  check:
+    name: Check and build
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_VERSION"
+
+      - name: Formatting
+        run: cargo fmt --check
+
+      - name: Lints
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        env:
+          # The programs ask for administrator rights, which their tests don't need.
+          __COMPAT_LAYER: RunAsInvoker
+        run: cargo test --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: auspex
+          path: |
+            target/release/auspex.exe
+            target/release/sensor_test.exe
+          if-no-files-found: error
+          retention-days: 14

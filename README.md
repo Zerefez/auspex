@@ -66,6 +66,15 @@ cargo test
 cargo run --example preview -- <folder>
 ```
 
+GitHub checks the formatting, lints, tests and the build on every push to `main` and every pull request, and keeps the programs from each run for two weeks.
+
+**Release a version:** set `version` in `Cargo.toml`, build once so `Cargo.lock` follows, and commit. Then push a tag with the same number. GitHub tests it again and publishes the programs with their checksums:
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 ## Check the accuracy
 
 Open HWiNFO, turn on **Shared Memory Support** in its settings, and run `sensor_test.exe`. It compares every reading for a minute, puts full load on the CPU for the middle third, and saves `report.txt`. If the widget is running, the report also shows its RAM and CPU use.
