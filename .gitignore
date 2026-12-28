@@ -1,0 +1,5 @@
+target/
+*.exe
+report.txt
+hwinfo.txt
+samples.csv

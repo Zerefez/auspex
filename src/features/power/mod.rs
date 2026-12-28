@@ -1,0 +1,71 @@
+use crate::design_system::components::{background, fraction, stacked, value_with_note, Part};
+use crate::design_system::tokens::{color, size, Color};
+use crate::design_system::{Canvas, Tone};
+use crate::features::cpu::CpuReading;
+use crate::features::format::number;
+use crate::features::gpu::GpuReading;
+use crate::features::{Cell, Section};
+
+const HEIGHT: f32 = 106.0;
+
+/// The most each chip may draw. They only set the length of the bar.
+const CPU_MAX_WATTS: f64 = 162.0;
+const GPU_MAX_WATTS: f64 = 250.0;
+
+/// CPU and GPU together. A PC has no sensor for the rest, so nothing is guessed.
+pub struct Power<'a> {
+    pub cpu: &'a CpuReading,
+    pub gpu: &'a GpuReading,
+}
+
+impl Power<'_> {
+    /// Missing if either half is missing, since half a sum would mislead.
+    fn total(&self) -> Option<f64> {
+        Some(self.cpu.watts? + self.gpu.watts?)
+    }
+
+    fn most(&self) -> f64 {
+        CPU_MAX_WATTS + self.gpu.max_watts.unwrap_or(GPU_MAX_WATTS)
+    }
+
+    fn part(&self, name: &'static str, watts: Option<f64>, color: Color) -> Part {
+        Part { name, value: number(watts, 0, " W"), fill: fraction(watts, self.most()), color }
+    }
+}
+
+impl Section for Power<'_> {
+    fn cell(&self) -> Cell {
+        Cell {
+            label: "Power",
+            value: number(self.total(), 0, ""),
+            unit: "W",
+            fill: fraction(self.total(), self.most()),
+            tone: Tone::Cool,
+        }
+    }
+
+    fn height(&self) -> f32 {
+        HEIGHT
+    }
+
+    fn draw(&self, c: &mut Canvas, y: f32) {
+        let p = background(c, y, size::PANEL_WIDTH, HEIGHT, Tone::Cool);
+        value_with_note(c, y + 36.0, "Power", &number(self.total(), 0, " W"), "CPU + GPU", &p);
+        let parts = [self.part("CPU", self.cpu.watts, color::INK), self.part("GPU", self.gpu.watts, color::SECOND)];
+        stacked(c, y + 51.0, &parts);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn half_a_sum_is_not_shown() {
+        let cpu = CpuReading { watts: Some(50.0), ..Default::default() };
+        let gpu = GpuReading::default();
+        assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), None);
+        let gpu = GpuReading { watts: Some(35.0), ..gpu };
+        assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), Some(85.0));
+    }
+}

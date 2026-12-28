@@ -1,0 +1,68 @@
+//! Every colour, size and text style. Change the look here and nowhere else.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Color(pub u8, pub u8, pub u8);
+
+pub mod color {
+    use super::Color;
+
+    pub const SURFACE: Color = Color(0x0b, 0x0b, 0x0c);
+    pub const INK: Color = Color(0xff, 0xff, 0xff);
+    pub const MUTED: Color = Color(0xa0, 0xa0, 0xa6);
+    pub const SECOND: Color = Color(0x96, 0x96, 0x9c);
+    pub const LINE: Color = Color(0x26, 0x26, 0x2a);
+    pub const TRACK: Color = Color(0x2c, 0x2c, 0x31);
+    pub const COOL: Color = Color(0x1f, 0xe0, 0xd0);
+    pub const WARM: Color = Color(0xff, 0x9a, 0x1f);
+    pub const HOT: Color = Color(0xff, 0x33, 0x54);
+    pub const HOT_TRACK: Color = Color(0xc2, 0x29, 0x42);
+}
+
+pub mod size {
+    pub const STRIP_WIDTH: f32 = 3.0;
+    pub const STRIP_WIDTH_HOT: f32 = 5.0;
+    pub const STRIP_BAR: f32 = 18.0;
+    pub const STRIP_GAP: f32 = 2.0;
+    pub const RAIL_WIDTH: f32 = 88.0;
+    pub const RAIL_CELL: f32 = 84.0;
+    pub const RAIL_MARGIN: f32 = 14.0;
+    pub const PANEL_WIDTH: f32 = 340.0;
+    pub const PANEL_HEADER: f32 = 56.0;
+    pub const MARGIN: f32 = 20.0;
+    pub const CONTENT: f32 = PANEL_WIDTH - 2.0 * MARGIN;
+    pub const RADIUS: f32 = 18.0;
+    pub const BUTTON: f32 = 44.0;
+    pub const METER: f32 = 3.0;
+    pub const HAIRLINE: f32 = 1.0;
+}
+
+#[derive(Clone, Copy)]
+pub enum Weight {
+    Regular,
+    Medium,
+    Bold,
+}
+
+/// `tracking` is letter spacing as a part of the size.
+#[derive(Clone, Copy)]
+pub struct TextStyle {
+    pub weight: Weight,
+    pub size: f32,
+    pub tracking: f32,
+}
+
+pub mod text {
+    use super::{TextStyle, Weight};
+
+    const fn style(weight: Weight, size: f32, tracking: f32) -> TextStyle {
+        TextStyle { weight, size, tracking }
+    }
+
+    pub const TITLE: TextStyle = style(Weight::Bold, 15.0, 0.0);
+    pub const CAPTION: TextStyle = style(Weight::Regular, 13.0, 0.0);
+    pub const DISPLAY: TextStyle = style(Weight::Medium, 60.0, -0.05);
+    pub const VALUE_LARGE: TextStyle = style(Weight::Medium, 24.0, -0.03);
+    pub const VALUE: TextStyle = style(Weight::Medium, 22.0, -0.02);
+    pub const VALUE_SMALL: TextStyle = style(Weight::Medium, 16.0, 0.0);
+    pub const UNIT: TextStyle = style(Weight::Medium, 15.0, 0.0);
+}

@@ -1,0 +1,11 @@
+//! Building blocks shared by the features. They take plain values, never sensors.
+
+mod block;
+mod gauge;
+mod graph;
+mod meter;
+
+pub use block::{background, heading, value_with_note};
+pub use gauge::{Gauge, Stat};
+pub use graph::Sample;
+pub use meter::{fraction, meter, stacked, ticks, Part};

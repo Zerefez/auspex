@@ -1,0 +1,215 @@
+use super::controller::Controller;
+use super::sampler::Sampler;
+use super::state::Action;
+use crate::features::tray::{self, Choice, TrayIcon};
+use crate::platform::{process, screen, wide};
+use crate::widget::View;
+use std::cell::RefCell;
+use std::ptr::{null, null_mut};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+const NAME: &str = "edge-monitor";
+
+const READING: u32 = WM_APP + 1;
+const TRAY: u32 = WM_APP + 2;
+const ASKED_TO_OPEN: u32 = WM_APP + 3;
+
+/// Long enough that brushing past the edge, or using a scrollbar there, does nothing.
+const HOVER: (usize, u32) = (1, 120);
+const AWAY: (usize, u32) = (2, 600);
+
+const WM_MOUSELEAVE: u32 = 0x02A3;
+
+struct App {
+    controller: Controller,
+    tray: TrayIcon,
+    mouse_inside: bool,
+    taskbar_created: u32,
+}
+
+thread_local! {
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
+
+/// Windows can call back while a message is being handled. Such a nested message gets
+/// `None` here and the standard treatment.
+fn with_app<T>(work: impl FnOnce(&mut App) -> T) -> Option<T> {
+    APP.with(|app| app.try_borrow_mut().ok()?.as_mut().map(work))
+}
+
+/// Runs the widget until it is closed. A second copy opens the first one instead.
+pub fn run() {
+    let Some(_only_copy) = process::claim_name(NAME) else {
+        unsafe { PostMessageW(FindWindowW(wide(NAME).as_ptr(), null()), ASKED_TO_OPEN, 0, 0) };
+        return;
+    };
+    let window = create();
+    let address = window as isize;
+    let sampler = Sampler::start(move || {
+        unsafe { PostMessageW(address as HWND, READING, 0, 0) };
+    });
+    let app = App {
+        controller: Controller::new(window, sampler),
+        tray: TrayIcon::new(window, TRAY, "Edge monitor"),
+        mouse_inside: false,
+        taskbar_created: listen_for_taskbar(window),
+    };
+    APP.with(|slot| *slot.borrow_mut() = Some(app));
+
+    let mut message = MSG::default();
+    while unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } > 0 {
+        unsafe { DispatchMessageW(&message) };
+    }
+    APP.with(|slot| *slot.borrow_mut() = None);
+}
+
+fn create() -> HWND {
+    let name = wide(NAME);
+    unsafe {
+        let instance = GetModuleHandleW(null());
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(handle),
+            hInstance: instance,
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+            lpszClassName: name.as_ptr(),
+            ..Default::default()
+        };
+        RegisterClassW(&class);
+        let style = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        CreateWindowExW(
+            style,
+            name.as_ptr(),
+            name.as_ptr(),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            null_mut(),
+            null_mut(),
+            instance,
+            null(),
+        )
+    }
+}
+
+/// The taskbar runs with fewer rights, so its message has to be let through.
+fn listen_for_taskbar(window: HWND) -> u32 {
+    unsafe {
+        let message = RegisterWindowMessageW(wide("TaskbarCreated").as_ptr());
+        ChangeWindowMessageFilterEx(window, message, MSGFLT_ALLOW, null_mut());
+        ChangeWindowMessageFilterEx(window, TRAY, MSGFLT_ALLOW, null_mut());
+        message
+    }
+}
+
+unsafe extern "system" fn handle(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    match message {
+        WM_MOUSEACTIVATE => return MA_NOACTIVATE as LRESULT,
+        WM_DESTROY => {
+            PostQuitMessage(0);
+            return 0;
+        }
+        WM_RBUTTONUP => open_menu(window),
+        TRAY if l as u32 == WM_RBUTTONUP => open_menu(window),
+        _ => {}
+    }
+    match with_app(|app| app.handle(window, message, w, l)) {
+        Some(true) => 0,
+        _ => DefWindowProcW(window, message, w, l),
+    }
+}
+
+/// The menu handles messages of its own while it is open, so the app must be free.
+fn open_menu(window: HWND) {
+    let Some(checked) = with_app(|app| app.controller.checked()) else { return };
+    match tray::show(window, checked) {
+        Some(Choice::Quit) => {
+            unsafe { DestroyWindow(window) };
+        }
+        Some(choice) => {
+            if let Some(Err(why)) = with_app(|app| app.controller.choose(choice)) {
+                let text = wide(&format!("Could not change this setting.\n\n{why}"));
+                unsafe { MessageBoxW(window, text.as_ptr(), wide("Edge monitor").as_ptr(), MB_ICONWARNING) };
+            }
+        }
+        None => {}
+    }
+}
+
+impl App {
+    /// Returns whether the message is dealt with.
+    fn handle(&mut self, window: HWND, message: u32, w: WPARAM, l: LPARAM) -> bool {
+        match message {
+            READING => self.controller.refresh(),
+            ASKED_TO_OPEN => self.controller.act(Action::AskedToOpen),
+            TRAY if l as u32 == WM_LBUTTONUP => self.controller.act(Action::Toggled),
+            WM_MOUSEMOVE => self.mouse_moved(window),
+            WM_MOUSELEAVE => self.mouse_left(window),
+            WM_TIMER => self.timer(window, w),
+            WM_LBUTTONDOWN => {
+                unsafe { SetCapture(window) };
+                self.controller.press();
+            }
+            WM_LBUTTONUP => {
+                self.controller.release(l as i16 as i32, (l >> 16) as i16 as i32);
+                unsafe { ReleaseCapture() };
+            }
+            WM_DISPLAYCHANGE | WM_DPICHANGED => self.controller.screen_changed(),
+            WM_SETTINGCHANGE if w as u32 == SPI_SETWORKAREA => self.controller.screen_changed(),
+            other if other == self.taskbar_created => self.tray.show(),
+            _ => return false,
+        }
+        true
+    }
+
+    fn mouse_moved(&mut self, window: HWND) {
+        if self.controller.drag() || self.mouse_inside {
+            return;
+        }
+        self.mouse_inside = true;
+        let mut watch = TRACKMOUSEEVENT {
+            cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+            dwFlags: TME_LEAVE,
+            hwndTrack: window,
+            dwHoverTime: 0,
+        };
+        unsafe {
+            TrackMouseEvent(&mut watch);
+            KillTimer(window, AWAY.0);
+            if self.controller.view() == View::Hidden {
+                SetTimer(window, HOVER.0, HOVER.1, None);
+            }
+        }
+    }
+
+    fn mouse_left(&mut self, window: HWND) {
+        self.mouse_inside = false;
+        unsafe {
+            KillTimer(window, HOVER.0);
+            SetTimer(window, AWAY.0, AWAY.1, None);
+        }
+    }
+
+    fn timer(&mut self, window: HWND, id: usize) {
+        unsafe { KillTimer(window, id) };
+        let inside = is_over(window, screen::cursor());
+        if id == HOVER.0 && inside && !screen::mouse_is_down() {
+            self.controller.act(Action::Hovered);
+        }
+        if id == AWAY.0 && !inside {
+            self.controller.act(Action::MovedAway);
+        }
+    }
+}
+
+fn is_over(window: HWND, point: POINT) -> bool {
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(window, &mut r) };
+    (r.left..r.right).contains(&point.x) && (r.top..r.bottom).contains(&point.y)
+}
