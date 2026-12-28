@@ -1,4 +1,4 @@
-use edge_monitor::platform::{wide, Handle};
+use auspex::platform::{wide, Handle};
 use std::ptr::null;
 use std::time::Instant;
 use windows_sys::Win32::Foundation::FILETIME;
@@ -20,7 +20,7 @@ impl WidgetCost {
     pub fn start() -> Option<Self> {
         let mut id = 0;
         let process = unsafe {
-            GetWindowThreadProcessId(FindWindowW(wide("edge-monitor").as_ptr(), null()), &mut id);
+            GetWindowThreadProcessId(FindWindowW(wide("auspex").as_ptr(), null()), &mut id);
             OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, 0, id)
         };
         let process = (!process.is_null()).then_some(Handle(process))?;

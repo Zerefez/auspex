@@ -2,7 +2,7 @@
 
 #[cfg(windows)]
 fn main() {
-    edge_monitor::app::run();
+    auspex::app::run();
 }
 
 #[cfg(not(windows))]

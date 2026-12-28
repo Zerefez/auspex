@@ -10,7 +10,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const TASK: &str = "edge-monitor";
+const TASK: &str = "auspex";
 
 pub fn is_enabled() -> bool {
     schtasks(&["/Query", "/TN", TASK]).is_ok()
@@ -18,7 +18,7 @@ pub fn is_enabled() -> bool {
 
 pub fn enable() -> Result<()> {
     let program = install()?;
-    let plan = std::env::temp_dir().join(format!("edge-monitor-{}.xml", std::process::id()));
+    let plan = std::env::temp_dir().join(format!("auspex-{}.xml", std::process::id()));
     std::fs::write(&plan, utf16_file(&task_plan(&program)))?;
     let result = schtasks(&["/Create", "/F", "/TN", TASK, "/XML", &plan.to_string_lossy()]);
     let _ = std::fs::remove_file(&plan);
@@ -31,8 +31,8 @@ pub fn disable() -> Result<()> {
 }
 
 fn install() -> Result<PathBuf> {
-    let folder = paths::program_files().ok_or(Error::other("no Program Files folder"))?.join("edge-monitor");
-    let target = folder.join("edge-monitor.exe");
+    let folder = paths::program_files().ok_or(Error::other("no Program Files folder"))?.join("auspex");
+    let target = folder.join("auspex.exe");
     let current = std::env::current_exe()?;
     if current != target {
         std::fs::create_dir_all(&folder)?;

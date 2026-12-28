@@ -1,12 +1,12 @@
 //! Saves every state as a PNG, with sample values: cargo run --example preview -- <folder>
 
-use edge_monitor::design_system::components::Sample;
-use edge_monitor::design_system::{Side, Tone};
-use edge_monitor::features::cpu::CpuReading;
-use edge_monitor::features::fans::BoardFans;
-use edge_monitor::features::gpu::GpuReading;
-use edge_monitor::features::memory::MemoryReading;
-use edge_monitor::widget::{render, Snapshot, Style, View};
+use auspex::design_system::components::Sample;
+use auspex::design_system::{Side, Tone};
+use auspex::features::cpu::CpuReading;
+use auspex::features::fans::BoardFans;
+use auspex::features::gpu::GpuReading;
+use auspex::features::memory::MemoryReading;
+use auspex::widget::{render, Snapshot, Style, View};
 
 fn history(now: f64) -> Vec<Sample> {
     let celsius = |age: f32| now as f32 - age * 0.12 + (age * 0.7).sin() * 1.6;

@@ -39,7 +39,7 @@ fn run() -> String {
     const SECONDS: u64 = 60;
     const BUSY: std::ops::Range<u64> = 20..40;
 
-    edge_monitor::platform::thread::go_first();
+    auspex::platform::thread::go_first();
     let mut sensors = sensors::Sensors::open();
     let mut rows = comparison::rows();
     let mut load = None;

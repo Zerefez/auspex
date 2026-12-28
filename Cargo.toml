@@ -1,9 +1,9 @@
 [package]
-name = "edge-monitor"
+name = "auspex"
 version = "0.1.0"
 edition = "2021"
 description = "A small system monitor that hides in the screen edge"
-default-run = "edge-monitor"
+default-run = "auspex"
 publish = false
 
 [dependencies]

@@ -1,4 +1,4 @@
-use edge_monitor::platform::thread::logical_cpus;
+use auspex::platform::thread::logical_cpus;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-//! Edge monitor: a small system monitor that hides in the screen edge.
+//! Auspex: a small system monitor that hides in the screen edge.
 //!
 //! Each layer may only use the ones below it:
 //!

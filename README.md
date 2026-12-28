@@ -1,4 +1,4 @@
-# Edge monitor
+# Auspex
 
 A small system monitor for Windows that hides in the screen edge. It shows CPU, GPU, RAM, fans and power.
 

@@ -1,8 +1,8 @@
-use edge_monitor::features::cpu::{Clocks, CpuSensor};
-use edge_monitor::features::fans::{FanChip, FanMonitor};
-use edge_monitor::features::gpu::{GpuReading, GpuSensor};
-use edge_monitor::features::memory::read_memory;
-use edge_monitor::platform::registry;
+use auspex::features::cpu::{Clocks, CpuSensor};
+use auspex::features::fans::{FanChip, FanMonitor};
+use auspex::features::gpu::{GpuReading, GpuSensor};
+use auspex::features::memory::read_memory;
+use auspex::platform::registry;
 
 /// The same sensors the widget uses.
 pub struct Sensors {

@@ -23,7 +23,7 @@ pub struct Controller {
 
 impl Controller {
     pub fn new(window: HWND, sampler: Sampler) -> Self {
-        let settings_file = paths::local_app_data().unwrap_or_default().join("edge-monitor").join("settings.txt");
+        let settings_file = paths::local_app_data().unwrap_or_default().join("auspex").join("settings.txt");
         Controller {
             stage: Stage::new(window),
             sampler,

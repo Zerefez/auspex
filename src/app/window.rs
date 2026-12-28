@@ -13,7 +13,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const NAME: &str = "edge-monitor";
+const NAME: &str = "auspex";
 
 const READING: u32 = WM_APP + 1;
 const TRAY: u32 = WM_APP + 2;
@@ -55,7 +55,7 @@ pub fn run() {
     });
     let app = App {
         controller: Controller::new(window, sampler),
-        tray: TrayIcon::new(window, TRAY, "Edge monitor"),
+        tray: TrayIcon::new(window, TRAY, "Auspex"),
         mouse_inside: false,
         taskbar_created: listen_for_taskbar(window),
     };
@@ -135,7 +135,7 @@ fn open_menu(window: HWND) {
         Some(choice) => {
             if let Some(Err(why)) = with_app(|app| app.controller.choose(choice)) {
                 let text = wide(&format!("Could not change this setting.\n\n{why}"));
-                unsafe { MessageBoxW(window, text.as_ptr(), wide("Edge monitor").as_ptr(), MB_ICONWARNING) };
+                unsafe { MessageBoxW(window, text.as_ptr(), wide("Auspex").as_ptr(), MB_ICONWARNING) };
             }
         }
         None => {}
