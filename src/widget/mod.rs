@@ -14,6 +14,7 @@ pub use snapshot::{Problem, Snapshot};
 
 use crate::design_system::tokens::size;
 use crate::design_system::{Side, Theme, Zoom};
+use crate::features::update;
 use tiny_skia::Pixmap;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -44,6 +45,7 @@ pub enum Button {
     Zoom(Zoom),
     Reading(Reading),
     Restart,
+    Update,
 }
 
 /// How to draw, and what the user has chosen.
@@ -60,6 +62,7 @@ pub struct Style {
     pub starts_with_windows: bool,
     /// PawnIO is being installed right now.
     pub installing: bool,
+    pub update: update::Status,
 }
 
 pub fn render(view: View, snapshot: &Snapshot, style: Style) -> Pixmap {
@@ -83,10 +86,10 @@ pub fn height(view: View, snapshot: &Snapshot, shown: Shown) -> f32 {
 }
 
 /// Which button is at a point of the picture, in design pixels.
-pub fn button_at(view: View, snapshot: &Snapshot, x: f32, y: f32) -> Option<Button> {
+pub fn button_at(view: View, snapshot: &Snapshot, update: update::Status, x: f32, y: f32) -> Option<Button> {
     let y = y - size::FLARE;
     let in_page = || match view {
-        View::Settings => settings::button_at(snapshot, x, y),
+        View::Settings => settings::button_at(snapshot, update, x, y),
         View::Open if snapshot.problem.is_some_and(Problem::needs_driver) => notice::button_at(x, y),
         _ => None,
     };
@@ -99,8 +102,15 @@ mod tests {
 
     #[test]
     fn the_install_button_is_only_there_without_the_driver() {
-        let at =
-            |view, problem| button_at(view, &Snapshot { problem, ..Default::default() }, 280.0, 90.0 + size::FLARE);
+        let at = |view, problem| {
+            button_at(
+                view,
+                &Snapshot { problem, ..Default::default() },
+                update::Status::Unknown,
+                280.0,
+                90.0 + size::FLARE,
+            )
+        };
         assert_eq!(at(View::Open, Some(Problem::NoDriver)), Some(Button::InstallDriver));
         assert_eq!(at(View::Open, Some(Problem::NoFanDriver)), Some(Button::InstallDriver));
         assert_eq!(at(View::Open, Some(Problem::NoCpuSensors)), None);
@@ -121,6 +131,7 @@ mod tests {
             shown,
             starts_with_windows: false,
             installing: false,
+            update: update::Status::Unknown,
         };
         for view in [View::Peek, View::Open] {
             let picture = render(view, &snapshot, style);

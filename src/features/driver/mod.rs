@@ -4,11 +4,11 @@
 //! the file below. It waits in Program Files, where only an administrator can change
 //! it between the check and the start.
 
-use crate::platform::{hash, paths, PawnIo};
+use crate::platform::{download, hash, paths, PawnIo};
 use std::io::{Error, Result};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Command;
 use std::thread::JoinHandle;
 
 /// To move to a newer version, change both. The checksum is on the release page.
@@ -29,22 +29,12 @@ pub fn install(on_done: impl FnOnce() + Send + 'static) -> JoinHandle<Result<()>
 }
 
 fn download_and_run() -> Result<()> {
-    let folder = paths::program_files().ok_or(Error::other("no Program Files folder"))?.join("auspex");
+    let folder = paths::own_folder().ok_or(Error::other("no Program Files folder"))?;
     std::fs::create_dir_all(&folder)?;
     let file = folder.join("PawnIO_setup.exe");
-    let result = download(&file).and_then(|()| check(&file)).and_then(|()| run_installer(&file));
+    let result = download::to_file(INSTALLER, &file).and_then(|()| check(&file)).and_then(|()| run_installer(&file));
     let _ = std::fs::remove_file(&file);
     result
-}
-
-fn download(file: &Path) -> Result<()> {
-    let curl = paths::system_folder().join("curl.exe");
-    let limits = ["--proto", "=https", "--connect-timeout", "20", "--max-time", "300"];
-    let output = quiet(Command::new(curl).args(["-fsSL"]).args(limits).arg("-o").arg(file).arg(INSTALLER))?;
-    if output.status.success() {
-        return Ok(());
-    }
-    Err(Error::other(format!("The download failed. {}", String::from_utf8_lossy(&output.stderr).trim())))
 }
 
 fn check(file: &Path) -> Result<()> {
@@ -56,16 +46,12 @@ fn check(file: &Path) -> Result<()> {
 
 fn run_installer(file: &Path) -> Result<()> {
     const RESTART_NEEDED: i32 = 3010;
-    match quiet(Command::new(file).args(["-install", "-silent"]))?.status.code() {
+    const NO_WINDOW: u32 = 0x0800_0000;
+    match Command::new(file).args(["-install", "-silent"]).creation_flags(NO_WINDOW).output()?.status.code() {
         Some(0) => Ok(()),
         Some(RESTART_NEEDED) => Err(Error::other("PawnIO is installed, but Windows has to restart first.")),
         code => Err(Error::other(format!("Its installer stopped with code {}.", code.unwrap_or(-1)))),
     }
-}
-
-fn quiet(command: &mut Command) -> Result<Output> {
-    const NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(NO_WINDOW).output()
 }
 
 #[cfg(test)]

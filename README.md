@@ -4,7 +4,7 @@ A small system monitor for Windows that hides in the screen edge. It shows CPU, 
 
 ## Use it
 
-It is one file, with nothing to install beforehand. It asks for administrator rights, and on the first start it offers to install PawnIO, a free driver from https://pawnio.eu. Windows has no other way to read CPU temperature and motherboard fans.
+Download `auspex.exe` from the [latest release](https://github.com/Zerefez/auspex/releases/latest). It is one file, with nothing to install beforehand. It asks for administrator rights, and on the first start it offers to install PawnIO, a free driver from https://pawnio.eu. Windows has no other way to read CPU temperature and motherboard fans.
 
 | Reading | Works on |
 |---|---|
@@ -21,7 +21,7 @@ HWiNFO and Fan Control are not needed.
 | Rest the mouse on the strip at the screen edge | See the main numbers |
 | Click | Open the full panel |
 | Click the pin | Keep the panel open |
-| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme and a small, medium or large size, pick which readings to show, see the version, restart |
+| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme and a small, medium or large size, pick which readings to show, see the version, update, restart |
 | Drag up or down | Move the widget along the edge |
 | Right-click the widget or its icon by the clock | Open settings, change edge, start with Windows, restart, quit |
 
@@ -43,7 +43,7 @@ src/
   widget/           the hidden, peek, open and settings states, put together from features
   features/         one folder per reading or action
     cpu/ gpu/ memory/ fans/ power/    sensor + reading + its part of the panel
-    tray/ startup/ driver/
+    tray/ startup/ driver/ update/
   design_system/    tokens (colours, sizes, text styles), tones, icons, components
   platform/         small safe wrappers around Windows
   bin/sensor_test/  compares the sensors with HWiNFO
@@ -83,9 +83,10 @@ Open HWiNFO, turn on **Shared Memory Support** in its settings, and run `sensor_
 
 - It only reads. It never changes clocks, voltages, limits or fan speeds. On some Nuvoton chips it clears one lock bit that hides the fan readings, as HWiNFO does.
 - It installs PawnIO only when you say yes. The installer comes from PawnIO's release page and runs only if its checksum is the one in `features/driver/mod.rs`.
+- It looks for a new version on GitHub when you open Settings, at most once an hour, and installs one only when you click **Update**. The download must match the checksum of that release.
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.
 - A failed reading shows as a dash, never as an old or made-up number.
-- **Start with Windows** runs a copy in Program Files, where only an administrator can change it. After building a new version, turn the option off and on again to update that copy.
+- **Start with Windows** runs a copy in Program Files, where only an administrator can change it. The **Update** button updates that copy too. After building a version yourself, turn the option off and on again.
 
 ## Third-party parts
 

@@ -4,10 +4,11 @@ use super::sampler::{Sampler, Wanted};
 use super::settings::Settings;
 use super::stage::Stage;
 use super::state::{Action, State};
-use super::window::{DRIVER_DONE, RESTART};
+use super::window::{DRIVER_DONE, RESTART, UPDATE_DONE};
 use crate::design_system::tokens::size;
 use crate::design_system::{Side, Zoom};
 use crate::features::tray::{Checked, Choice};
+use crate::features::update::Updater;
 use crate::features::{driver, startup};
 use crate::platform::{paths, process, screen};
 use crate::widget::{self, button_at, Button, Reading, Snapshot, Style, View};
@@ -30,6 +31,7 @@ pub struct Controller {
     /// Asking Windows is slow, so this is only read when it can have changed.
     starts_with_windows: bool,
     driver_setup: Option<JoinHandle<std::io::Result<()>>>,
+    updater: Updater,
 }
 
 impl Controller {
@@ -46,6 +48,7 @@ impl Controller {
             held_top: None,
             starts_with_windows: false,
             driver_setup: None,
+            updater: Updater::default(),
         };
         controller.tell_sampler();
         controller
@@ -67,6 +70,7 @@ impl Controller {
             self.tell_sampler();
             if self.state.view == View::Settings {
                 self.starts_with_windows = startup::is_enabled();
+                self.updater.check(self.tell_window(UPDATE_DONE));
             }
             self.change_view(before.view);
         } else if self.state != before {
@@ -112,6 +116,7 @@ impl Controller {
             shown: self.settings.shown,
             starts_with_windows: self.starts_with_windows,
             installing: self.driver_setup.is_some(),
+            update: self.updater.status(),
         };
         let picture = widget::render(self.state.view, &snapshot, style);
         let hidden = self.state.view == View::Hidden;
@@ -171,7 +176,7 @@ impl Controller {
         if press.was_click() {
             let snapshot = self.sampler.latest();
             let to_design = |v: i32| v as f32 / self.scale(&snapshot);
-            self.click(button_at(self.state.view, &snapshot, to_design(x), to_design(y)), y)
+            self.click(button_at(self.state.view, &snapshot, self.updater.status(), to_design(x), to_design(y)), y)
         } else {
             self.save_settings();
             Ok(())
@@ -186,6 +191,11 @@ impl Controller {
             }
             Some(Button::Restart) => {
                 self.restart();
+                return Ok(());
+            }
+            Some(Button::Update) => {
+                self.updater.install(self.tell_window(UPDATE_DONE));
+                self.redraw();
                 return Ok(());
             }
             Some(Button::StartWithWindows) => return self.switch_startup(),
@@ -230,11 +240,7 @@ impl Controller {
         if self.driver_setup.is_some() {
             return;
         }
-        let address = self.window as isize;
-        let tell_window = move || {
-            unsafe { PostMessageW(address as HWND, DRIVER_DONE, 0, 0) };
-        };
-        self.driver_setup = Some(driver::install(tell_window));
+        self.driver_setup = Some(driver::install(self.tell_window(DRIVER_DONE)));
         self.redraw();
     }
 
@@ -245,6 +251,24 @@ impl Controller {
         });
         self.redraw();
         result
+    }
+
+    /// For work on another thread, to say that it is done.
+    fn tell_window(&self, message: u32) -> impl FnOnce() + Send + 'static {
+        let address = self.window as isize;
+        move || {
+            unsafe { PostMessageW(address as HWND, message, 0, 0) };
+        }
+    }
+
+    /// A check or an installation has ended. A new version starts right away.
+    pub fn update_done(&mut self) -> std::io::Result<()> {
+        let result = self.updater.finish();
+        self.redraw();
+        if result? {
+            self.restart();
+        }
+        Ok(())
     }
 
     /// Shows what Windows says afterwards, since the change can fail.

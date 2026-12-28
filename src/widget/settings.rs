@@ -4,9 +4,8 @@ use super::{Button, Snapshot, Style};
 use crate::design_system::components::{background, heading, on_push_button, push_button, segments, switch};
 use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Theme, Tone, Zoom};
+use crate::features::update::{Status, Version};
 use tiny_skia::Pixmap;
-
-const VERSION: &str = concat!("Version ", env!("CARGO_PKG_VERSION"));
 
 const RIGHT: f32 = size::PANEL_WIDTH - size::MARGIN;
 
@@ -54,11 +53,25 @@ fn about(snapshot: &Snapshot) -> f32 {
     TELEMETRY + group_height(reading_rows(snapshot).count())
 }
 
-fn restart_middle(snapshot: &Snapshot) -> f32 {
+/// The line below the name, and the button beside it. A busy one can't be used now.
+fn about_text(update: Status) -> (String, &'static str, Option<Button>) {
+    let now = Version::current();
+    let restart = ("Restart", Some(Button::Restart));
+    let (line, (name, button)) = match update {
+        Status::Unknown => (format!("Version {now}"), restart),
+        Status::CheckFailed => (format!("Version {now}, could not check"), restart),
+        Status::Latest => (format!("Version {now}, up to date"), restart),
+        Status::Ready(new) => (format!("Version {new} is ready"), ("Update", Some(Button::Update))),
+        Status::Installing(new) => (format!("Getting version {new}"), ("Updating", None)),
+    };
+    (line, name, button)
+}
+
+fn about_button(snapshot: &Snapshot) -> f32 {
     about(snapshot) + ABOUT_HEIGHT / 2.0
 }
 
-pub fn button_at(snapshot: &Snapshot, x: f32, y: f32) -> Option<Button> {
+pub fn button_at(snapshot: &Snapshot, update: Status, x: f32, y: f32) -> Option<Button> {
     let in_row = |top: f32| (top..top + ROW).contains(&y);
     if in_row(STARTUP_ROW) {
         return Some(Button::StartWithWindows);
@@ -69,8 +82,8 @@ pub fn button_at(snapshot: &Snapshot, x: f32, y: f32) -> Option<Button> {
     if in_row(ZOOM_ROW) {
         return choice_at(&Zoom::ALL, x).map(Button::Zoom);
     }
-    if on_push_button(RIGHT, restart_middle(snapshot), x, y) {
-        return Some(Button::Restart);
+    if on_push_button(RIGHT, about_button(snapshot), x, y) {
+        return about_text(update).2;
     }
     reading_rows(snapshot).find(|(_, top)| in_row(*top)).map(|(reading, _)| Button::Reading(reading))
 }
@@ -92,10 +105,11 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
         switch(&mut c, RIGHT, top + ROW / 2.0, style.shown.has(reading), style.shown.is_last(reading));
     }
 
+    let (line, name, button) = about_text(style.update);
     let p = background(&mut c, about, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
     c.text(size::MARGIN, about + 30.0, "Auspex", text::TITLE, p.ink);
-    c.text(size::MARGIN, about + 48.0, VERSION, text::CAPTION, p.muted);
-    push_button(&mut c, RIGHT, restart_middle(snapshot), "Restart", false);
+    c.text(size::MARGIN, about + 48.0, &line, text::CAPTION, p.muted);
+    push_button(&mut c, RIGHT, about_button(snapshot), name, button.is_none());
     c.into_panel(style.side)
 }
 
@@ -124,16 +138,19 @@ mod tests {
     fn every_row_answers_in_its_middle() {
         for has_built_in_gpu in [false, true] {
             let s = Snapshot { has_built_in_gpu, ..Default::default() };
-            assert_eq!(button_at(&s, 100.0, STARTUP_ROW + 20.0), Some(Button::StartWithWindows));
-            assert_eq!(button_at(&s, choices_left(2) + 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Dark)));
-            assert_eq!(button_at(&s, RIGHT - 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Light)));
+            assert_eq!(button_at(&s, Status::Latest, 100.0, STARTUP_ROW + 20.0), Some(Button::StartWithWindows));
+            assert_eq!(
+                button_at(&s, Status::Latest, choices_left(2) + 5.0, THEME_ROW + 20.0),
+                Some(Button::Theme(Theme::Dark))
+            );
+            assert_eq!(button_at(&s, Status::Latest, RIGHT - 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Light)));
             for (i, zoom) in Zoom::ALL.into_iter().enumerate() {
                 let middle = choices_left(3) + (i as f32 + 0.5) * size::SEGMENT_WIDTH;
-                assert_eq!(button_at(&s, middle, ZOOM_ROW + 20.0), Some(Button::Zoom(zoom)));
+                assert_eq!(button_at(&s, Status::Latest, middle, ZOOM_ROW + 20.0), Some(Button::Zoom(zoom)));
             }
-            assert_eq!(button_at(&s, RIGHT - 40.0, restart_middle(&s)), Some(Button::Restart));
+            assert_eq!(button_at(&s, Status::Latest, RIGHT - 40.0, about_button(&s)), Some(Button::Restart));
             for (reading, top) in reading_rows(&s) {
-                assert_eq!(button_at(&s, 300.0, top + 20.0), Some(Button::Reading(reading)));
+                assert_eq!(button_at(&s, Status::Latest, 300.0, top + 20.0), Some(Button::Reading(reading)));
             }
         }
     }
@@ -141,11 +158,22 @@ mod tests {
     #[test]
     fn nothing_happens_between_the_rows() {
         let s = Snapshot::default();
-        assert_eq!(button_at(&s, 50.0, THEME_ROW + 20.0), None);
-        assert_eq!(button_at(&s, choices_left(3) - 1.0, ZOOM_ROW + 20.0), None);
-        assert_eq!(button_at(&s, RIGHT + 1.0, ZOOM_ROW + 20.0), None);
-        assert_eq!(button_at(&s, 300.0, TELEMETRY + 20.0), None);
-        assert_eq!(button_at(&s, 100.0, restart_middle(&s)), None);
+        assert_eq!(button_at(&s, Status::Latest, 50.0, THEME_ROW + 20.0), None);
+        assert_eq!(button_at(&s, Status::Latest, choices_left(3) - 1.0, ZOOM_ROW + 20.0), None);
+        assert_eq!(button_at(&s, Status::Latest, RIGHT + 1.0, ZOOM_ROW + 20.0), None);
+        assert_eq!(button_at(&s, Status::Latest, 300.0, TELEMETRY + 20.0), None);
+        assert_eq!(button_at(&s, Status::Latest, 100.0, about_button(&s)), None);
+    }
+
+    #[test]
+    fn the_last_button_follows_the_update() {
+        let s = Snapshot::default();
+        let new = Version(9999, 0, 0);
+        let at = |update| button_at(&s, update, RIGHT - 40.0, about_button(&s));
+        assert_eq!(at(Status::Unknown), Some(Button::Restart));
+        assert_eq!(at(Status::CheckFailed), Some(Button::Restart));
+        assert_eq!(at(Status::Ready(new)), Some(Button::Update));
+        assert_eq!(at(Status::Installing(new)), None);
     }
 
     #[test]

@@ -17,6 +17,11 @@ pub fn program_files() -> Option<PathBuf> {
     known_folder(&FOLDERID_ProgramFiles)
 }
 
+/// Only an administrator can change files here, so no other program can swap them.
+pub fn own_folder() -> Option<PathBuf> {
+    program_files().map(|folder| folder.join("auspex"))
+}
+
 pub fn local_app_data() -> Option<PathBuf> {
     known_folder(&FOLDERID_LocalAppData)
 }

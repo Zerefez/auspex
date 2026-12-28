@@ -31,7 +31,7 @@ pub fn disable() -> Result<()> {
 }
 
 fn install() -> Result<PathBuf> {
-    let folder = paths::program_files().ok_or(Error::other("no Program Files folder"))?.join("auspex");
+    let folder = paths::own_folder().ok_or(Error::other("no Program Files folder"))?;
     let target = folder.join("auspex.exe");
     let current = std::env::current_exe()?;
     if current != target {

@@ -3,6 +3,7 @@ use super::sampler::Sampler;
 use super::state::Action;
 use crate::features::cpu;
 use crate::features::tray::{self, Choice, TrayIcon};
+use crate::features::update;
 use crate::platform::{process, screen, wide};
 use crate::widget::View;
 use std::cell::RefCell;
@@ -21,10 +22,13 @@ const TRAY: u32 = WM_APP + 2;
 const ASKED_TO_OPEN: u32 = WM_APP + 3;
 pub const DRIVER_DONE: u32 = WM_APP + 4;
 pub const RESTART: u32 = WM_APP + 5;
+pub const UPDATE_DONE: u32 = WM_APP + 6;
 
 const SETTING_FAILED: &str = "Could not change this setting.";
 const RESTART_FAILED: &str = "Could not start Auspex again.";
 const DRIVER_FAILED: &str = "Could not finish installing PawnIO. You can also get it from https://pawnio.eu.";
+
+const UPDATE_FAILED: &str = "Could not update Auspex.";
 
 /// Long enough that brushing past the edge, or using a scrollbar there, does nothing.
 const HOVER: (usize, u32) = (1, 120);
@@ -56,6 +60,7 @@ pub fn run() {
         unsafe { PostMessageW(FindWindowW(wide(NAME).as_ptr(), null()), ASKED_TO_OPEN, 0, 0) };
         return;
     };
+    update::tidy_up();
     let window = create();
     let address = window as isize;
     let sampler = Sampler::start(move || {
@@ -163,6 +168,10 @@ unsafe extern "system" fn handle(window: HWND, message: u32, w: WPARAM, l: LPARA
         }
         DRIVER_DONE => {
             report(window, DRIVER_FAILED, with_app(|app| app.controller.driver_done()));
+            return 0;
+        }
+        UPDATE_DONE => {
+            report(window, UPDATE_FAILED, with_app(|app| app.controller.update_done()));
             return 0;
         }
         _ => {}

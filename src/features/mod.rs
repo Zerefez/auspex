@@ -16,6 +16,7 @@ pub mod power;
 pub mod startup;
 #[cfg(windows)]
 pub mod tray;
+pub mod update;
 
 pub use cell::Cell;
 

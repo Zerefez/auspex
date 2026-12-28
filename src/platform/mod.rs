@@ -1,6 +1,7 @@
 //! Small safe wrappers around the Windows calls that several features need.
 
 mod bus_lock;
+pub mod download;
 mod handle;
 pub mod hash;
 mod library;

@@ -6,6 +6,7 @@ use auspex::features::cpu::CpuReading;
 use auspex::features::fans::BoardFans;
 use auspex::features::gpu::GpuReading;
 use auspex::features::memory::MemoryReading;
+use auspex::features::update::{Status, Version};
 use auspex::widget::{render, Problem, Reading, Shown, Snapshot, Style, View};
 
 fn history(now: f64) -> Vec<Sample> {
@@ -103,6 +104,13 @@ fn main() {
                             shown,
                             starts_with_windows: flag,
                             installing: *name == "missing",
+                            update: match *name {
+                                "cool" => Status::Latest,
+                                "warm" => Status::Ready(Version(0, 3, 0)),
+                                "hot" => Status::Installing(Version(0, 3, 0)),
+                                "missing" => Status::CheckFailed,
+                                _ => Status::Unknown,
+                            },
                         };
                         let picture = render(view, snapshot, style);
                         let percent = scale * 100.0;
