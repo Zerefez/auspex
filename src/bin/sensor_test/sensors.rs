@@ -1,5 +1,6 @@
 use auspex::features::cpu::{Clocks, CpuSensor};
 use auspex::features::fans::{FanChip, FanMonitor};
+use auspex::features::format::number;
 use auspex::features::gpu::{GpuReading, GpuSensor};
 use auspex::features::memory::read_memory;
 use auspex::platform::registry;
@@ -7,7 +8,7 @@ use auspex::platform::registry;
 /// The same sensors the widget uses.
 pub struct Sensors {
     cpu: CpuSensor,
-    gpu: Result<GpuSensor, String>,
+    gpu: Option<GpuSensor>,
     fans: FanMonitor,
 }
 
@@ -37,7 +38,7 @@ impl Sensors {
             cpu_load: self.cpu.load(),
             clocks: self.cpu.clocks(),
             memory_gib: read_memory().used,
-            gpu: self.gpu.as_ref().map(GpuSensor::read).unwrap_or_default(),
+            gpu: self.gpu.as_mut().and_then(|gpu| gpu.read(true)).unwrap_or_default(),
             cpu_fan: fans.cpu,
             pump: fans.pump,
         }
@@ -45,11 +46,30 @@ impl Sensors {
 
     pub fn describe(&self) -> String {
         let chip = FanChip::open().map_or_else(|why| why, |chip| chip.name().to_string());
-        let gpu = self.gpu.as_ref().map_or_else(Clone::clone, |gpu| gpu.read().name);
         format!(
-            "Motherboard  {}\nCPU sensors  {}\nGPU          {gpu}\nFan chip     {chip}\n",
+            "Motherboard  {}\nCPU sensors  {}\nFan chip     {chip}\n{}",
             registry::board_name(),
             self.cpu.problem().unwrap_or("working"),
+            describe_cards(),
         )
     }
+}
+
+/// All of them, since the widget only shows one.
+fn describe_cards() -> String {
+    let mut cards = GpuSensor::all();
+    cards.iter_mut().for_each(|card| drop(card.read(true)));
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let lines = cards.iter_mut().filter_map(|card| card.read(true)).map(|r| {
+        let kind = if r.built_in { "built in" } else { "separate" };
+        let values = [
+            number(r.celsius, 0, " °C"),
+            number(r.load, 0, " %"),
+            number(r.watts, 1, " W"),
+            number(r.memory_gib, 2, " GB"),
+            number(r.fan_rpm, 0, " rpm"),
+        ];
+        format!("GPU          {} ({kind}): {}\n", r.name, values.join(", "))
+    });
+    lines.collect()
 }

@@ -1,18 +1,35 @@
-//! Reads a Ryzen CPU. Nothing here changes a clock, voltage or limit.
+//! Reads an AMD Ryzen or Intel CPU. Nothing here changes a clock, voltage or limit.
 
 use super::registers::*;
 use crate::platform::{thread, BusLock, PawnIo};
+use std::arch::x86_64::__cpuid;
 use std::time::Instant;
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::System::Threading::GetSystemTimes;
 
-const MODULE: &[u8] = include_bytes!("../../../modules/AMDFamily17.bin");
+const RYZEN_MODULE: &[u8] = include_bytes!("../../../modules/AMDFamily17.bin");
+const INTEL_MODULE: &[u8] = include_bytes!("../../../modules/IntelMSR.bin");
 
-const APERF: u64 = 0xC000_00E8;
-const PSTATE_NOW: u64 = 0xC001_0293;
-const POWER_UNIT: u64 = 0xC001_0299;
-const PACKAGE_ENERGY: u64 = 0xC001_029B;
-const PACKAGE_TEMPERATURE: u64 = 0x59800;
+/// Where Ryzen chips keep things.
+mod ryzen {
+    pub const APERF: u64 = 0xC000_00E8;
+    pub const PSTATE_NOW: u64 = 0xC001_0293;
+    pub const POWER_UNIT: u64 = 0xC001_0299;
+    pub const PACKAGE_ENERGY: u64 = 0xC001_029B;
+    pub const PACKAGE_TEMPERATURE: u64 = 0x59800;
+    /// Most desktop parts slow themselves down here.
+    pub const MAX_CELSIUS: f64 = 95.0;
+}
+
+/// Where Intel chips keep things.
+mod intel {
+    pub const APERF: u64 = 0xE8;
+    pub const PERFORMANCE_NOW: u64 = 0x198;
+    pub const TEMPERATURE_TARGET: u64 = 0x1A2;
+    pub const PACKAGE_TEMPERATURE: u64 = 0x1B1;
+    pub const POWER_UNIT: u64 = 0x606;
+    pub const PACKAGE_ENERGY: u64 = 0x611;
+}
 
 /// In MHz. `effective` counts sleeping cores as zero.
 #[derive(Clone, Copy, Debug, Default)]
@@ -33,35 +50,104 @@ pub struct CpuSensor {
 /// The parts that need the PawnIO driver.
 struct Chip {
     pawn: PawnIo,
-    pci: BusLock,
-    chiplets: Option<u64>,
-    joules_per_step: f64,
+    joules_per_step: Option<f64>,
+    maker: Maker,
+}
+
+enum Maker {
+    Ryzen { pci: BusLock, family: u32, chiplets: Option<u64> },
+    Intel { max_celsius: Option<f64> },
+}
+
+#[derive(Clone, Copy)]
+enum Model {
+    Ryzen { family: u32, model: u32 },
+    Intel,
+}
+
+fn this_cpu() -> Result<Model, String> {
+    let brand = __cpuid(0);
+    let (family, model) = family_model(__cpuid(1).eax);
+    match [brand.ebx, brand.edx, brand.ecx].map(u32::to_le_bytes).concat().as_slice() {
+        b"AuthenticAMD" if matches!(family, 0x17 | 0x19 | ZEN_5) => Ok(Model::Ryzen { family, model }),
+        b"GenuineIntel" => Ok(Model::Intel),
+        _ => Err(format!("not a Ryzen or Intel CPU (family {family:#x})")),
+    }
+}
+
+/// Whether PawnIO would bring temperature, power and clocks on this PC.
+pub fn is_supported() -> bool {
+    this_cpu().is_ok()
 }
 
 impl Chip {
     fn open() -> Result<Self, String> {
-        let (family, model) = family_model(core::arch::x86_64::__cpuid(1).eax);
-        if !matches!(family, 0x17 | 0x19 | 0x1A) {
-            return Err(format!("not a Ryzen CPU (family {family:#x})"));
+        match this_cpu()? {
+            Model::Ryzen { family, model } => Chip::open_ryzen(family, model),
+            Model::Intel => Chip::open_intel(),
         }
-        let pawn = PawnIo::load(MODULE)?;
-        let unit = pawn.get("ioctl_read_msr", &[POWER_UNIT]).ok_or("the CPU did not answer")?;
-        Ok(Chip {
-            pci: BusLock::pci().ok_or("could not open the shared PCI lock")?,
-            chiplets: chiplet_address(family, model),
-            joules_per_step: energy_unit(unit),
-            pawn,
-        })
     }
 
-    fn msr(&self, register: u64) -> Option<u64> {
-        self.pawn.get("ioctl_read_msr", &[register])
+    fn open_ryzen(family: u32, model: u32) -> Result<Self, String> {
+        let pawn = PawnIo::load(RYZEN_MODULE)?;
+        let unit = msr(&pawn, ryzen::POWER_UNIT).ok_or("the CPU did not answer")?;
+        let pci = BusLock::pci().ok_or("could not open the shared PCI lock")?;
+        let maker = Maker::Ryzen { pci, family, chiplets: chiplet_address(family, model) };
+        Ok(Chip { pawn, joules_per_step: Some(energy_unit(unit)), maker })
     }
 
-    fn smn(&self, address: u64) -> Option<u32> {
-        let _bus = self.pci.take()?;
+    /// Chips from before 2011 lack some of this, and then only that is missing.
+    fn open_intel() -> Result<Self, String> {
+        let pawn = PawnIo::load(INTEL_MODULE)?;
+        msr(&pawn, intel::PERFORMANCE_NOW).ok_or("the CPU did not answer")?;
+        let maker = Maker::Intel { max_celsius: msr(&pawn, intel::TEMPERATURE_TARGET).and_then(intel_max_celsius) };
+        Ok(Chip { joules_per_step: msr(&pawn, intel::POWER_UNIT).map(energy_unit), maker, pawn })
+    }
+
+    fn celsius(&self) -> Option<f64> {
+        match &self.maker {
+            Maker::Ryzen { pci, .. } => package_celsius(self.smn(pci, ryzen::PACKAGE_TEMPERATURE)?),
+            Maker::Intel { max_celsius } => {
+                intel_celsius(msr(&self.pawn, intel::PACKAGE_TEMPERATURE)?, (*max_celsius)?)
+            }
+        }
+    }
+
+    fn chiplet_celsius(&self) -> Option<f64> {
+        let Maker::Ryzen { pci, chiplets: Some(first), .. } = &self.maker else { return None };
+        (0..2).filter_map(|i| chiplet_celsius(self.smn(pci, first + i * 4)?)).reduce(f64::max)
+    }
+
+    fn energy(&self) -> Option<u32> {
+        let register = match self.maker {
+            Maker::Ryzen { .. } => ryzen::PACKAGE_ENERGY,
+            Maker::Intel { .. } => intel::PACKAGE_ENERGY,
+        };
+        msr(&self.pawn, register).map(|steps| steps as u32)
+    }
+
+    /// Of the processor this runs on.
+    fn megahertz(&self) -> Option<f64> {
+        match self.maker {
+            Maker::Ryzen { family, .. } => requested_megahertz(family, msr(&self.pawn, ryzen::PSTATE_NOW)?),
+            Maker::Intel { .. } => intel_megahertz(msr(&self.pawn, intel::PERFORMANCE_NOW)?),
+        }
+    }
+
+    /// How many cycles the processor this runs on has worked.
+    fn cycles(&self) -> Option<u64> {
+        let register = if matches!(self.maker, Maker::Ryzen { .. }) { ryzen::APERF } else { intel::APERF };
+        msr(&self.pawn, register)
+    }
+
+    fn smn(&self, pci: &BusLock, address: u64) -> Option<u32> {
+        let _bus = pci.take()?;
         self.pawn.get("ioctl_read_smn", &[address]).map(|v| v as u32)
     }
+}
+
+fn msr(pawn: &PawnIo, register: u64) -> Option<u64> {
+    pawn.get("ioctl_read_msr", &[register])
 }
 
 impl CpuSensor {
@@ -80,22 +166,28 @@ impl CpuSensor {
     }
 
     pub fn celsius(&self) -> Option<f64> {
-        package_celsius(self.chip.as_ref()?.smn(PACKAGE_TEMPERATURE)?)
+        self.chip.as_ref()?.celsius()
     }
 
-    /// The hottest chiplet.
+    /// The hottest chiplet of a Ryzen.
     pub fn chiplet_celsius(&self) -> Option<f64> {
-        let chip = self.chip.as_ref()?;
-        let first = chip.chiplets?;
-        (0..2).filter_map(|i| chiplet_celsius(chip.smn(first + i * 4)?)).reduce(f64::max)
+        self.chip.as_ref()?.chiplet_celsius()
+    }
+
+    /// Where the chip starts to slow itself down.
+    pub fn max_celsius(&self) -> f64 {
+        match self.chip.as_ref().map(|chip| &chip.maker) {
+            Some(Maker::Intel { max_celsius: Some(max) }) => *max,
+            _ => ryzen::MAX_CELSIUS,
+        }
     }
 
     /// Average since the previous call.
     pub fn watts(&mut self) -> Option<f64> {
         let chip = self.chip.as_ref()?;
-        let now = (Instant::now(), chip.msr(PACKAGE_ENERGY)? as u32);
+        let now = (Instant::now(), chip.energy()?);
         let before = self.energy.replace(now)?;
-        watts(before.1, now.1, chip.joules_per_step, (now.0 - before.0).as_secs_f64())
+        watts(before.1, now.1, chip.joules_per_step?, (now.0 - before.0).as_secs_f64())
     }
 
     /// Percent since the previous call, over all processors.
@@ -112,9 +204,9 @@ impl CpuSensor {
         let Some(chip) = self.chip.as_ref() else { return Clocks::default() };
         let (mut requested, mut effective) = (Vec::new(), Vec::new());
         for (cpu, before) in self.cycles.iter_mut().enumerate() {
-            let visit = || (chip.msr(PSTATE_NOW), chip.msr(APERF).map(|cycles| (Instant::now(), cycles)));
-            let (pstate, now) = thread::on_cpu(cpu as u32, visit).unwrap_or_default();
-            requested.extend(pstate.and_then(requested_megahertz));
+            let visit = || (chip.megahertz(), chip.cycles().map(|cycles| (Instant::now(), cycles)));
+            let (clock, now) = thread::on_cpu(cpu as u32, visit).unwrap_or_default();
+            requested.extend(clock);
             effective.extend(before.zip(now).and_then(|(a, b)| megahertz_between(a, b)));
             *before = now;
         }

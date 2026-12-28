@@ -4,7 +4,16 @@ A small system monitor for Windows that hides in the screen edge. It shows CPU, 
 
 ## Use it
 
-It needs the PawnIO driver from https://pawnio.eu and administrator rights, because Windows has no other way to read CPU temperature and motherboard fans.
+It is one file, with nothing to install beforehand. It asks for administrator rights, and on the first start it offers to install PawnIO, a free driver from https://pawnio.eu. Windows has no other way to read CPU temperature and motherboard fans.
+
+| Reading | Works on |
+|---|---|
+| CPU load, RAM | Every PC |
+| CPU temperature, power, clock | AMD Ryzen and Intel Core, with PawnIO |
+| GPU | NVIDIA, AMD and Intel. With several, the one with the most memory of its own. Intel gives no power, and built-in Intel graphics often no temperature |
+| CPU fan and pump | Many Nuvoton and ITE sensor chips, with PawnIO. The pump only on boards listed in `features/fans/board.rs` |
+
+HWiNFO and Fan Control are not needed.
 
 | Do this | To |
 |---|---|
@@ -31,7 +40,7 @@ src/
   widget/           the hidden, peek, open and settings states, put together from features
   features/         one folder per reading or action
     cpu/ gpu/ memory/ fans/ power/    sensor + reading + its part of the panel
-    tray/ startup/
+    tray/ startup/ driver/
   design_system/    tokens (colours, sizes, text styles), tones, icons, components
   platform/         small safe wrappers around Windows
   bin/sensor_test/  compares the sensors with HWiNFO
@@ -61,6 +70,7 @@ Open HWiNFO, turn on **Shared Memory Support** in its settings, and run `sensor_
 ## Safety
 
 - It only reads. It never changes clocks, voltages, limits or fan speeds. On some Nuvoton chips it clears one lock bit that hides the fan readings, as HWiNFO does.
+- It installs PawnIO only when you say yes. The installer comes from PawnIO's release page and runs only if its checksum is the one in `features/driver/mod.rs`.
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.
 - A failed reading shows as a dash, never as an old or made-up number.
 - **Start with Windows** runs a copy in Program Files, where only an administrator can change it. After building a new version, turn the option off and on again to update that copy.

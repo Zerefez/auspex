@@ -1,6 +1,7 @@
 use super::controller::Controller;
 use super::sampler::Sampler;
 use super::state::Action;
+use crate::features::cpu;
 use crate::features::tray::{self, Choice, TrayIcon};
 use crate::platform::{process, screen, wide};
 use crate::widget::View;
@@ -18,6 +19,10 @@ const NAME: &str = "auspex";
 const READING: u32 = WM_APP + 1;
 const TRAY: u32 = WM_APP + 2;
 const ASKED_TO_OPEN: u32 = WM_APP + 3;
+pub const DRIVER_DONE: u32 = WM_APP + 4;
+
+const SETTING_FAILED: &str = "Could not change this setting.";
+const DRIVER_FAILED: &str = "Could not finish installing PawnIO. You can also get it from https://pawnio.eu.";
 
 /// Long enough that brushing past the edge, or using a scrollbar there, does nothing.
 const HOVER: (usize, u32) = (1, 120);
@@ -61,11 +66,30 @@ pub fn run() {
     };
     APP.with(|slot| *slot.borrow_mut() = Some(app));
 
+    offer_driver(window);
+
     let mut message = MSG::default();
     while unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } > 0 {
         unsafe { DispatchMessageW(&message) };
     }
     APP.with(|slot| *slot.borrow_mut() = None);
+}
+
+/// The first start on a PC without PawnIO. Installing a driver needs a clear yes.
+fn offer_driver(window: HWND) {
+    if with_app(|app| app.controller.should_offer_driver()) != Some(true) {
+        return;
+    }
+    let readings =
+        if cpu::is_supported() { "CPU temperature, power, clock and fan speeds" } else { "motherboard fan speeds" };
+    let question = format!(
+        "To show {readings}, Auspex needs PawnIO, a free driver from https://pawnio.eu.\n\n\
+         Download (3 MB) and install it now?"
+    );
+    let style = MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND;
+    if unsafe { MessageBoxW(window, wide(&question).as_ptr(), wide("Auspex").as_ptr(), style) } == IDYES {
+        with_app(|app| app.controller.install_driver());
+    }
 }
 
 fn create() -> HWND {
@@ -120,7 +144,11 @@ unsafe extern "system" fn handle(window: HWND, message: u32, w: WPARAM, l: LPARA
         WM_LBUTTONUP => {
             let result = with_app(|app| app.controller.release(l as i16 as i32, (l >> 16) as i16 as i32));
             ReleaseCapture();
-            report(window, result);
+            report(window, SETTING_FAILED, result);
+            return 0;
+        }
+        DRIVER_DONE => {
+            report(window, DRIVER_FAILED, with_app(|app| app.controller.driver_done()));
             return 0;
         }
         _ => {}
@@ -143,16 +171,16 @@ fn open_menu(window: HWND) {
             if matches!(choice, Choice::ShowOrHide | Choice::Settings) {
                 unsafe { KillTimer(window, AWAY.0) };
             }
-            report(window, with_app(|app| app.controller.choose(choice)));
+            report(window, SETTING_FAILED, with_app(|app| app.controller.choose(choice)));
         }
         None => {}
     }
 }
 
 /// The message box also handles messages of its own, so the app must be free here too.
-fn report(window: HWND, result: Option<std::io::Result<()>>) {
+fn report(window: HWND, failed: &str, result: Option<std::io::Result<()>>) {
     if let Some(Err(why)) = result {
-        let text = wide(&format!("Could not change this setting.\n\n{why}"));
+        let text = wide(&format!("{failed}\n\n{why}"));
         unsafe { MessageBoxW(window, text.as_ptr(), wide("Auspex").as_ptr(), MB_ICONWARNING) };
     }
 }

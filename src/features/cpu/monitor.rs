@@ -1,23 +1,29 @@
 use super::{CpuReading, CpuSensor};
 use crate::design_system::Tone;
+use crate::features::format::product;
 use crate::features::history::History;
 use crate::features::limits::Limits;
 use crate::platform::registry;
 use std::time::Instant;
 
-/// The 9800X3D starts to slow itself down at 95 °C.
-const LIMITS: Limits = Limits { warm: 76.0, hot: 89.0 };
+/// Below where the chip starts to slow itself down.
+const WARM_BELOW: f64 = 19.0;
+const HOT_BELOW: f64 = 6.0;
 
 pub struct CpuMonitor {
     sensor: CpuSensor,
     name: String,
+    limits: Limits,
     history: History,
     tone: Tone,
 }
 
 impl CpuMonitor {
     pub fn open() -> Self {
-        CpuMonitor { sensor: CpuSensor::open(), name: short_name(), history: History::default(), tone: Tone::Cool }
+        let sensor = CpuSensor::open();
+        let max = sensor.max_celsius();
+        let limits = Limits { warm: max - WARM_BELOW, hot: max - HOT_BELOW };
+        CpuMonitor { sensor, name: name(), limits, history: History::default(), tone: Tone::Cool }
     }
 
     pub fn works(&self) -> bool {
@@ -27,7 +33,7 @@ impl CpuMonitor {
     /// Clocks cost the most to read, so they are optional.
     pub fn read(&mut self, with_clock: bool) -> CpuReading {
         let celsius = self.sensor.celsius();
-        self.tone = LIMITS.judge(self.tone, celsius);
+        self.tone = self.limits.judge(self.tone, celsius);
         CpuReading {
             name: self.name.clone(),
             celsius,
@@ -40,10 +46,7 @@ impl CpuMonitor {
     }
 }
 
-/// "AMD Ryzen 7 9800X3D 8-Core Processor" becomes "Ryzen 7 9800X3D".
-fn short_name() -> String {
+fn name() -> String {
     let full = registry::text(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString");
-    let full = full.unwrap_or_default();
-    let words = full.split_whitespace().skip_while(|w| *w == "AMD");
-    words.take_while(|w| !w.ends_with("-Core")).collect::<Vec<_>>().join(" ")
+    product(&full.unwrap_or_default())
 }

@@ -7,6 +7,28 @@ use crate::features::memory::MemoryReading;
 use crate::features::power::Power;
 use crate::features::{Cell, Section};
 
+/// Something that keeps the widget from doing its work.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Problem {
+    NoDriver,
+    /// The same on a PC where the driver only helps with the motherboard fans.
+    NoFanDriver,
+    NoCpuSensors,
+}
+
+impl Problem {
+    pub fn needs_driver(self) -> bool {
+        matches!(self, Problem::NoDriver | Problem::NoFanDriver)
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Problem::NoDriver | Problem::NoFanDriver => "PawnIO is missing",
+            Problem::NoCpuSensors => "No CPU sensors",
+        }
+    }
+}
+
 /// All readings from one moment.
 #[derive(Clone, Default, PartialEq)]
 pub struct Snapshot {
@@ -15,12 +37,10 @@ pub struct Snapshot {
     pub memory: MemoryReading,
     pub fans: BoardFans,
     /// Shown as the title when something is wrong with the widget itself.
-    pub problem: Option<&'static str>,
+    pub problem: Option<Problem>,
 }
 
 impl Snapshot {
-    pub const NO_CPU_SENSORS: &str = "No CPU sensors";
-
     fn power(&self) -> Power<'_> {
         Power { cpu: &self.cpu, gpu: &self.gpu }
     }
@@ -55,7 +75,7 @@ impl Snapshot {
     /// The most serious tone, and what to say about it. Readings the user has turned
     /// off count too, so the widget never says all is well when it is not.
     pub fn status(&self) -> (Tone, &'static str) {
-        let mut worst = (Tone::Cool, self.problem.unwrap_or("Running cool"));
+        let mut worst = (Tone::Cool, self.problem.map_or("Running cool", Problem::title));
         self.visit_sections(Shown::default(), |section| {
             let tone = section.cell().tone;
             if let Some(alert) = section.alert().filter(|_| tone > worst.0) {

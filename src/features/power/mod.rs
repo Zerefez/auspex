@@ -19,8 +19,12 @@ pub struct Power<'a> {
 }
 
 impl Power<'_> {
-    /// Missing if either half is missing, since half a sum would mislead.
+    /// Missing if either half is missing, since half a sum would mislead. The power of
+    /// built-in graphics is already in that of the CPU.
     fn total(&self) -> Option<f64> {
+        if self.gpu.built_in {
+            return self.cpu.watts;
+        }
         Some(self.cpu.watts? + self.gpu.watts?)
     }
 
@@ -68,5 +72,12 @@ mod tests {
         assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), None);
         let gpu = GpuReading { watts: Some(35.0), ..gpu };
         assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), Some(85.0));
+    }
+
+    #[test]
+    fn built_in_graphics_are_not_counted_twice() {
+        let cpu = CpuReading { watts: Some(50.0), ..Default::default() };
+        let gpu = GpuReading { watts: Some(12.0), built_in: true, ..Default::default() };
+        assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), Some(50.0));
     }
 }

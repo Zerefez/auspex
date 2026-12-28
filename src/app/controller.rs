@@ -4,16 +4,20 @@ use super::sampler::Sampler;
 use super::settings::Settings;
 use super::stage::Stage;
 use super::state::{Action, State};
+use super::window::DRIVER_DONE;
 use crate::design_system::Side;
-use crate::features::startup;
 use crate::features::tray::{Checked, Choice};
+use crate::features::{driver, startup};
 use crate::platform::{paths, process, screen};
 use crate::widget::{self, button_at, Button, Style, View};
 use std::path::PathBuf;
+use std::thread::JoinHandle;
 use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 /// Turns what the user does and what the sensors read into pictures on the stage.
 pub struct Controller {
+    window: HWND,
     stage: Stage,
     sampler: Sampler,
     state: State,
@@ -24,12 +28,14 @@ pub struct Controller {
     held_top: Option<i32>,
     /// Asking Windows is slow, so this is only read when it can have changed.
     starts_with_windows: bool,
+    driver_setup: Option<JoinHandle<std::io::Result<()>>>,
 }
 
 impl Controller {
     pub fn new(window: HWND, sampler: Sampler) -> Self {
         let settings_file = paths::local_app_data().unwrap_or_default().join("auspex").join("settings.txt");
         Controller {
+            window,
             stage: Stage::new(window),
             sampler,
             state: State::default(),
@@ -38,6 +44,7 @@ impl Controller {
             press: None,
             held_top: None,
             starts_with_windows: false,
+            driver_setup: None,
         }
     }
 
@@ -87,6 +94,7 @@ impl Controller {
             theme: self.settings.theme,
             shown: self.settings.shown,
             starts_with_windows: self.starts_with_windows,
+            installing: self.driver_setup.is_some(),
         };
         let picture = widget::render(self.state.view, &self.sampler.latest(), style);
         self.stage.load(&picture, self.state.view == View::Hidden)
@@ -143,7 +151,7 @@ impl Controller {
         let Some(press) = self.press.take() else { return Ok(()) };
         if press.was_click() {
             let to_design = |v: i32| v as f32 / self.stage.scale();
-            self.click(button_at(self.state.view, to_design(x), to_design(y)))
+            self.click(button_at(self.state.view, self.sampler.latest().problem, to_design(x), to_design(y)))
         } else {
             self.save_settings();
             Ok(())
@@ -152,6 +160,10 @@ impl Controller {
 
     fn click(&mut self, button: Option<Button>) -> std::io::Result<()> {
         match button {
+            Some(Button::InstallDriver) => {
+                self.install_driver();
+                return Ok(());
+            }
             Some(Button::StartWithWindows) => return self.switch_startup(),
             Some(Button::Theme(theme)) => self.settings.theme = theme,
             Some(Button::Reading(reading)) => self.settings.shown = self.settings.shown.toggled(reading),
@@ -163,6 +175,37 @@ impl Controller {
         self.redraw();
         self.save_settings();
         Ok(())
+    }
+
+    /// True once, on a PC without the driver.
+    pub fn should_offer_driver(&mut self) -> bool {
+        if self.settings.driver_offered || driver::is_installed() {
+            return false;
+        }
+        self.settings.driver_offered = true;
+        self.save_settings();
+        true
+    }
+
+    pub fn install_driver(&mut self) {
+        if self.driver_setup.is_some() {
+            return;
+        }
+        let address = self.window as isize;
+        let tell_window = move || {
+            unsafe { PostMessageW(address as HWND, DRIVER_DONE, 0, 0) };
+        };
+        self.driver_setup = Some(driver::install(tell_window));
+        self.redraw();
+    }
+
+    /// The sensors notice a new driver by themselves.
+    pub fn driver_done(&mut self) -> std::io::Result<()> {
+        let result = self.driver_setup.take().map_or(Ok(()), |setup| {
+            setup.join().unwrap_or_else(|_| Err(std::io::Error::other("The installation stopped unexpectedly.")))
+        });
+        self.redraw();
+        result
     }
 
     /// Shows what Windows says afterwards, since the change can fail.

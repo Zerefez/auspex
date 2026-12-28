@@ -18,7 +18,7 @@ pub struct Row {
     tolerance: f64,
     /// Only compare while the CPU load is steady.
     steady_only: bool,
-    samples: Vec<(f64, f64)>,
+    samples: Vec<(f64, Option<f64>)>,
 }
 
 #[rustfmt::skip]
@@ -41,8 +41,7 @@ pub fn rows() -> Vec<Row> {
         row("GPU temperature", "°C", |r| r.gpu.celsius, One("NVIDIA", "GPU Temperature", 1.0), 1.5),
         row("GPU power", "W", |r| r.gpu.watts, One("NVIDIA", "GPU Power", 1.0), 5.0),
         row("GPU load", "%", |r| r.gpu.load, One("NVIDIA", "GPU Core Load", 1.0), 4.0),
-        row("GPU clock", "MHz", |r| r.gpu.megahertz, One("NVIDIA", "GPU Clock", 1.0), 50.0),
-        row("VRAM used", "GB", |r| r.gpu.memory_gib, One("NVIDIA", "GPU Memory Allocated", MIB), 0.2),
+        row("VRAM used", "GB", |r| r.gpu.memory_gib, One("NVIDIA", "GPU D3D Memory Dedicated", MIB), 0.2),
         row("CPU fan", "rpm", |r| r.cpu_fan, One("Nuvoton", "CPU", 1.0), 30.0),
         row("Pump", "rpm", |r| r.pump, One("Nuvoton", "AIO Pump", 1.0), 180.0),
         row("GPU fan", "rpm", |r| r.gpu.fan_rpm, One("NVIDIA", "GPU Fan1", 1.0), 30.0),
@@ -52,17 +51,24 @@ pub fn rows() -> Vec<Row> {
 impl Row {
     pub fn add(&mut self, ours: &Readings, all_theirs: &[Reading], steady: bool) {
         if steady || !self.steady_only {
-            self.samples.extend((self.ours)(ours).zip(self.theirs.find(all_theirs, self.unit)));
+            let theirs = self.theirs.find(all_theirs, self.unit);
+            self.samples.extend((self.ours)(ours).map(|ours| (ours, theirs)));
         }
     }
 
+    /// Ours alone when HWiNFO does not have the value, or is not running.
     fn line(&self) -> String {
-        if self.samples.is_empty() {
-            return format!("{:<22} no values to compare", self.name);
-        }
-        let average =
-            |pick: fn(&(f64, f64)) -> f64| self.samples.iter().map(pick).sum::<f64>() / self.samples.len() as f64;
-        let (ours, theirs) = (average(|s| s.0), average(|s| s.1));
+        let mean_of = |values: Vec<f64>| mean(&values);
+        let pairs: Vec<_> = self.samples.iter().filter_map(|(ours, theirs)| Some((*ours, (*theirs)?))).collect();
+        let Some(theirs) = mean_of(pairs.iter().map(|pair| pair.1).collect()) else {
+            return match mean_of(self.samples.iter().map(|sample| sample.0).collect()) {
+                Some(ours) => {
+                    format!("{:<22}{ours:>10.1}{:>10}{:>10}  {:<5}not compared", self.name, "-", "-", self.unit)
+                }
+                None => format!("{:<22}{:>10}{:>10}{:>10}  {:<5}no reading", self.name, "-", "-", "-", self.unit),
+            };
+        };
+        let ours = mean_of(pairs.iter().map(|pair| pair.0).collect()).unwrap_or_default();
         let verdict = if (ours - theirs).abs() <= self.tolerance { "match" } else { "CHECK" };
         format!("{:<22}{ours:>10.1}{theirs:>10.1}{:>10.1}  {:<5}{verdict}", self.name, ours - theirs, self.unit)
     }

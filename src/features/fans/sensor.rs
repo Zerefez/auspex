@@ -110,6 +110,10 @@ impl FanMonitor {
         }
     }
 
+    pub fn works(&self) -> bool {
+        self.chip.is_some()
+    }
+
     pub fn read(&self) -> BoardFans {
         let speeds = self.chip.as_ref().map(FanChip::speeds).unwrap_or_default();
         let at = |index: Option<usize>| speeds.get(index?).copied().flatten();

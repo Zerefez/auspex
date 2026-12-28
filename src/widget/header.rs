@@ -1,5 +1,6 @@
 use super::{Button, Snapshot, Style, View};
 use crate::design_system::tokens::{size, text};
+use crate::design_system::Tone;
 use crate::design_system::{icons, Canvas, Side};
 
 pub const HEADER: f32 = size::PANEL_HEADER;
@@ -32,7 +33,9 @@ pub fn draw_status(c: &mut Canvas, snapshot: &Snapshot, style: Style) {
     let (tone, title) = snapshot.status();
     let colors = c.colors();
     draw_shared(c, style);
-    c.dot(size::MARGIN + 5.0, MIDDLE, 5.0, tone.color(colors));
+    // Teal would say that all is well.
+    let unsure = snapshot.problem.is_some() && tone == Tone::Cool;
+    c.dot(size::MARGIN + 5.0, MIDDLE, 5.0, if unsure { colors.muted } else { tone.color(colors) });
     c.text(TITLE_LEFT, MIDDLE + 5.2, title, text::TITLE, colors.ink);
     icons::sliders(c, SETTINGS_LEFT + size::BUTTON / 2.0, MIDDLE, colors.ink);
 }
@@ -60,7 +63,7 @@ fn draw_shared(c: &mut Canvas, style: Style) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::design_system::Tone;
+    use crate::widget::Problem;
 
     #[test]
     fn buttons_are_where_they_are_drawn() {
@@ -77,7 +80,7 @@ mod tests {
 
     #[test]
     fn every_title_fits_beside_the_buttons() {
-        let mut titles = vec![Snapshot::NO_CPU_SENSORS, Snapshot::default().status().1];
+        let mut titles = vec![Problem::NoDriver.title(), Problem::NoCpuSensors.title(), Snapshot::default().status().1];
         for tone in [Tone::Warm, Tone::Hot] {
             let mut each = [Snapshot::default(), Snapshot::default(), Snapshot::default()];
             each[0].cpu.tone = tone;

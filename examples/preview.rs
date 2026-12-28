@@ -6,7 +6,7 @@ use auspex::features::cpu::CpuReading;
 use auspex::features::fans::BoardFans;
 use auspex::features::gpu::GpuReading;
 use auspex::features::memory::MemoryReading;
-use auspex::widget::{render, Reading, Shown, Snapshot, Style, View};
+use auspex::widget::{render, Problem, Reading, Shown, Snapshot, Style, View};
 
 fn history(now: f64) -> Vec<Sample> {
     let celsius = |age: f32| now as f32 - age * 0.12 + (age * 0.7).sin() * 1.6;
@@ -51,12 +51,25 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
 
 fn main() {
     let folder = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
-    let missing = Snapshot { problem: Some(Snapshot::NO_CPU_SENSORS), ..Default::default() };
+    let missing = Snapshot { problem: Some(Problem::NoDriver), ..Default::default() };
+    let no_driver = Snapshot {
+        cpu: CpuReading { name: "Ryzen 7 9800X3D".into(), load: Some(6.0), ..Default::default() },
+        fans: BoardFans::default(),
+        problem: Some(Problem::NoDriver),
+        ..sample(0.0, (58.0, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)
+    };
+    let no_fan_driver = Snapshot {
+        cpu: CpuReading { name: "Core i7-13700K".into(), ..no_driver.cpu.clone() },
+        problem: Some(Problem::NoFanDriver),
+        ..no_driver.clone()
+    };
     let states = [
         ("cool", sample(0.0, (58.0, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)),
         ("warm", sample(0.6, (82.0, Tone::Warm), (73.0, Tone::Cool), Tone::Cool)),
         ("hot", sample(1.0, (93.0, Tone::Hot), (78.0, Tone::Warm), Tone::Warm)),
         ("missing", missing),
+        ("nodriver", no_driver),
+        ("nofandriver", no_fan_driver),
     ];
     let few = Shown::default().toggled(Reading::Gpu).toggled(Reading::Fans);
     let one = Reading::ALL[..4].iter().copied().fold(Shown::default(), Shown::toggled);
@@ -67,7 +80,15 @@ fn main() {
                 for theme in Theme::ALL {
                     for (count, shown) in choices {
                         let flag = *name == "warm";
-                        let style = Style { side, scale, pinned: flag, theme, shown, starts_with_windows: flag };
+                        let style = Style {
+                            side,
+                            scale,
+                            pinned: flag,
+                            theme,
+                            shown,
+                            starts_with_windows: flag,
+                            installing: *name == "missing",
+                        };
                         let picture = render(view, snapshot, style);
                         let percent = scale * 100.0;
                         let file =

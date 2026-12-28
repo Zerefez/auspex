@@ -8,7 +8,7 @@ mod sensor;
 #[cfg(windows)]
 pub use monitor::CpuMonitor;
 #[cfg(windows)]
-pub use sensor::{Clocks, CpuSensor};
+pub use sensor::{is_supported, Clocks, CpuSensor};
 
 use crate::design_system::components::Sample;
 use crate::design_system::Tone;

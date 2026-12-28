@@ -40,11 +40,34 @@ pub fn watts(before: u32, after: u32, joules_per_step: f64, seconds: f64) -> Opt
     (seconds >= SHORTEST && watts < 1000.0).then_some(watts)
 }
 
-/// The clock a Zen 5 core asks for. Idle cores run at a divided clock. These are the
-/// same steps as HWiNFO's "Core N Clock".
-pub fn requested_megahertz(raw: u64) -> Option<f64> {
-    let divider = ((raw >> 38) & 0x3).max(1);
-    let megahertz = (raw & 0xFFF) as f64 * 5.0 / divider as f64;
+/// An Intel chip counts down from its highest temperature, in steps of 1 °C.
+pub fn intel_celsius(raw: u64, max_celsius: f64) -> Option<f64> {
+    (raw != 0).then_some(max_celsius - ((raw >> 16) & 0x7F) as f64).and_then(plausible)
+}
+
+/// Where an Intel chip starts to slow itself down.
+pub fn intel_max_celsius(raw: u64) -> Option<f64> {
+    Some(((raw >> 16) & 0xFF) as f64).filter(|celsius| (60.0..=120.0).contains(celsius))
+}
+
+/// The clock an Intel core runs at, in steps of 100 MHz.
+pub fn intel_megahertz(raw: u64) -> Option<f64> {
+    Some(((raw >> 8) & 0xFF) as f64 * 100.0).filter(|megahertz| (100.0..8000.0).contains(megahertz))
+}
+
+pub const ZEN_5: u32 = 0x1A;
+
+/// The clock a core asks for. On Zen 5 idle cores run at a divided clock. These are
+/// the same steps as HWiNFO's "Core N Clock". Zen 1 to 4 store it in another way.
+pub fn requested_megahertz(family: u32, raw: u64) -> Option<f64> {
+    let megahertz = if family == ZEN_5 {
+        let divider = ((raw >> 38) & 0x3).max(1);
+        (raw & 0xFFF) as f64 * 5.0 / divider as f64
+    } else {
+        // A divider of zero means off, and the infinite result is rejected below.
+        let divider = (raw >> 8) & 0x3F;
+        (raw & 0xFF) as f64 * 200.0 / divider as f64
+    };
     (100.0..8000.0).contains(&megahertz).then_some(megahertz)
 }
 
@@ -83,6 +106,18 @@ mod tests {
     }
 
     #[test]
+    fn intel_values() {
+        let max = intel_max_celsius(0x0064_0000).unwrap();
+        assert_eq!(max, 100.0);
+        assert_eq!(intel_celsius(0x8837_0000, max), Some(45.0));
+        assert_eq!(intel_celsius(0x8800_0000, max), Some(100.0));
+        assert_eq!(intel_celsius(0, max), None);
+        assert_eq!(intel_max_celsius(0), None);
+        assert_eq!(intel_megahertz(0x1F2A_0000_3500), Some(5300.0));
+        assert_eq!(intel_megahertz(0), None);
+    }
+
+    #[test]
     fn power_survives_the_counter_wrapping() {
         let unit = energy_unit(16 << 8);
         let before = u32::MAX - 99;
@@ -93,10 +128,21 @@ mod tests {
 
     #[test]
     fn clocks_match_values_seen_in_hwinfo() {
-        assert_eq!(requested_megahertz(0x40_002a_4415), Some(5225.0));
-        assert_eq!(requested_megahertz(0x80_006a_4415), Some(2612.5));
-        assert_eq!(requested_megahertz(0x80_0067_43ed), Some(2512.5));
-        assert_eq!(requested_megahertz(0), None);
+        assert_eq!(requested_megahertz(ZEN_5, 0x40_002a_4415), Some(5225.0));
+        assert_eq!(requested_megahertz(ZEN_5, 0x80_006a_4415), Some(2612.5));
+        assert_eq!(requested_megahertz(ZEN_5, 0x80_0067_43ed), Some(2512.5));
+        assert_eq!(requested_megahertz(ZEN_5, 0), None);
+    }
+
+    #[test]
+    fn older_ryzens_store_the_clock_in_another_way() {
+        for zen_1_to_4 in [0x17, 0x19] {
+            assert_eq!(requested_megahertz(zen_1_to_4, 0x0012_0890), Some(3600.0));
+            assert_eq!(requested_megahertz(zen_1_to_4, 0x0012_0A8C), Some(2800.0));
+            assert_eq!(requested_megahertz(zen_1_to_4, 0x0012_10A8), Some(2100.0));
+            assert_eq!(requested_megahertz(zen_1_to_4, 0x90), None);
+            assert_eq!(requested_megahertz(zen_1_to_4, 0), None);
+        }
     }
 
     #[test]

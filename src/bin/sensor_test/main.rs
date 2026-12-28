@@ -58,9 +58,8 @@ fn run() -> String {
         // Requested clocks jump many times a second when idle, so two tools can only
         // be compared while the load holds them still.
         let steady = (BUSY.start + 4..BUSY.end).contains(&second);
-        if let Ok(theirs) = hwinfo::read() {
-            rows.iter_mut().for_each(|row| row.add(&ours, &theirs, steady));
-        }
+        let theirs = hwinfo::read().unwrap_or_default();
+        rows.iter_mut().for_each(|row| row.add(&ours, &theirs, steady));
     }
     let widget = widget.and_then(|w| w.describe()).unwrap_or("The widget was not running".into());
     format!("{}\n{}\n{widget}\n", sensors.describe(), comparison::table(&rows))

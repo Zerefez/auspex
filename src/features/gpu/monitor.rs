@@ -18,19 +18,15 @@ pub struct GpuMonitor {
 
 impl GpuMonitor {
     pub fn open() -> Self {
-        GpuMonitor {
-            sensor: GpuSensor::open().ok(),
-            tried: Instant::now(),
-            history: History::default(),
-            tone: Tone::Cool,
-        }
+        GpuMonitor { sensor: GpuSensor::open(), tried: Instant::now(), history: History::default(), tone: Tone::Cool }
     }
 
-    pub fn read(&mut self) -> GpuReading {
-        let reading = self.sensor.as_ref().map(GpuSensor::read).unwrap_or_default();
-        if reading.celsius.is_none() {
+    pub fn read(&mut self, with_load: bool) -> GpuReading {
+        let reading = self.sensor.as_mut().and_then(|sensor| sensor.read(with_load));
+        if reading.is_none() {
             self.reconnect();
         }
+        let reading = reading.unwrap_or_default();
         self.tone = LIMITS.judge(self.tone, reading.celsius);
         GpuReading { history: self.history.record(Instant::now(), reading.celsius), tone: self.tone, ..reading }
     }
@@ -41,6 +37,6 @@ impl GpuMonitor {
         }
         self.tried = Instant::now();
         self.sensor = None;
-        self.sensor = GpuSensor::open().ok();
+        self.sensor = GpuSensor::open();
     }
 }

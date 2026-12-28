@@ -15,9 +15,43 @@ pub fn rpm(value: Option<f64>) -> String {
     }
 }
 
+/// A chip's name without what every name has in common: "AMD Ryzen 7 9800X3D 8-Core
+/// Processor" becomes "Ryzen 7 9800X3D".
+pub fn product(full: &str) -> String {
+    const NOISE: [&str; 5] = ["AMD", "Intel", "NVIDIA", "CPU", "Processor"];
+    let plain = full.replace("(R)", " ").replace("(TM)", " ");
+    let mut words: Vec<_> = plain
+        .split_whitespace()
+        .take_while(|word| !word.ends_with("-Core") && !matches!(*word, "@" | "with" | "w/"))
+        .filter(|word| !NOISE.contains(word))
+        .collect();
+    // "13th Gen"
+    if words.get(1) == Some(&"Gen") {
+        words.drain(..2);
+    }
+    words.join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn product_names_are_short() {
+        let names = [
+            ("AMD Ryzen 7 9800X3D 8-Core Processor", "Ryzen 7 9800X3D"),
+            ("AMD Ryzen 7 5700G with Radeon Graphics", "Ryzen 7 5700G"),
+            ("13th Gen Intel(R) Core(TM) i7-13700K", "Core i7-13700K"),
+            ("Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz", "Core i7-9700K"),
+            ("Intel(R) Core(TM) Ultra 7 265K", "Core Ultra 7 265K"),
+            ("NVIDIA GeForce RTX 5070", "GeForce RTX 5070"),
+            ("AMD Radeon(TM) Graphics", "Radeon Graphics"),
+            ("Intel(R) UHD Graphics 770", "UHD Graphics 770"),
+        ];
+        for (full, short) in names {
+            assert_eq!(product(full), short);
+        }
+    }
 
     #[test]
     fn text_forms() {

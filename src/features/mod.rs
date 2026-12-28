@@ -3,6 +3,8 @@
 
 mod cell;
 pub mod cpu;
+#[cfg(windows)]
+pub mod driver;
 pub mod fans;
 pub mod format;
 pub mod gpu;

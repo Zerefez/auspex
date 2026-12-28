@@ -10,6 +10,8 @@ pub struct Settings {
     pub over_full_screen: bool,
     pub theme: Theme,
     pub shown: Shown,
+    /// Whether the user has been asked to install the driver. Asked only once.
+    pub driver_offered: bool,
 }
 
 impl Default for Settings {
@@ -20,6 +22,7 @@ impl Default for Settings {
             over_full_screen: false,
             theme: Theme::default(),
             shown: Shown::default(),
+            driver_offered: false,
         }
     }
 }
@@ -45,6 +48,7 @@ impl Settings {
                 ("side", "right") => s.side = Side::Right,
                 ("height", v) => s.height = v.parse().ok().filter(|h| (0.0..=1.0).contains(h)).unwrap_or(s.height),
                 ("over_full_screen", v) => s.over_full_screen = v == "true",
+                ("driver_offered", v) => s.driver_offered = v == "true",
                 ("theme", v) => s.theme = named(&Theme::ALL, Theme::name, v).unwrap_or(s.theme),
                 ("hide", v) => {
                     let names = v.split(',').filter_map(|name| named(&Reading::ALL, Reading::name, name.trim()));
@@ -60,11 +64,12 @@ impl Settings {
         let side = if self.side == Side::Left { "left" } else { "right" };
         let hidden: Vec<_> = Reading::ALL.into_iter().filter(|r| !self.shown.has(*r)).map(Reading::name).collect();
         format!(
-            "side = {side}\nheight = {}\nover_full_screen = {}\ntheme = {}\nhide = {}\n",
+            "side = {side}\nheight = {}\nover_full_screen = {}\ntheme = {}\nhide = {}\ndriver_offered = {}\n",
             self.height,
             self.over_full_screen,
             self.theme.name(),
-            hidden.join(", ")
+            hidden.join(", "),
+            self.driver_offered
         )
     }
 }
@@ -80,7 +85,14 @@ mod tests {
     #[test]
     fn survives_a_round_trip() {
         let shown = Shown::default().toggled(Reading::Fans).toggled(Reading::Memory);
-        let s = Settings { side: Side::Left, height: 0.25, over_full_screen: true, theme: Theme::Light, shown };
+        let s = Settings {
+            side: Side::Left,
+            height: 0.25,
+            over_full_screen: true,
+            theme: Theme::Light,
+            shown,
+            driver_offered: true,
+        };
         assert_eq!(Settings::parse(&s.to_text()), s);
     }
 

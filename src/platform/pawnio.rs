@@ -11,6 +11,11 @@ const CALL_FUNCTION: u32 = 0x841;
 pub struct PawnIo(Handle);
 
 impl PawnIo {
+    /// Whether the driver is there, even if this program may not use it.
+    pub fn is_installed() -> bool {
+        !matches!(open_device(), Err(ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND))
+    }
+
     pub fn load(module: &[u8]) -> Result<Self, String> {
         let pawn = PawnIo(open_driver()?);
         pawn.control(LOAD_MODULE, module, &mut [])
@@ -54,6 +59,15 @@ impl PawnIo {
 }
 
 fn open_driver() -> Result<Handle, String> {
+    open_device().map_err(|code| match code {
+        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => "PawnIO is not installed (https://pawnio.eu)".into(),
+        ERROR_ACCESS_DENIED => "PawnIO needs administrator rights".into(),
+        code => format!("could not open PawnIO (Windows error {code})"),
+    })
+}
+
+/// Fails with a Windows error code.
+fn open_device() -> Result<Handle, u32> {
     let path = wide(r"\\?\GLOBALROOT\Device\PawnIO");
     let access = GENERIC_READ | GENERIC_WRITE;
     let share = FILE_SHARE_READ | FILE_SHARE_WRITE;
@@ -61,11 +75,7 @@ fn open_driver() -> Result<Handle, String> {
     if raw != INVALID_HANDLE_VALUE {
         return Ok(Handle(raw));
     }
-    Err(match unsafe { GetLastError() } {
-        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => "PawnIO is not installed (https://pawnio.eu)".into(),
-        ERROR_ACCESS_DENIED => "PawnIO needs administrator rights".into(),
-        code => format!("could not open PawnIO (Windows error {code})"),
-    })
+    Err(unsafe { GetLastError() })
 }
 
 /// A 32-byte function name followed by the arguments.
