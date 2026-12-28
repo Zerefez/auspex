@@ -16,6 +16,15 @@ pub mod color {
     pub const WARM: Color = Color(0xff, 0x9a, 0x1f);
     pub const HOT: Color = Color(0xff, 0x33, 0x54);
     pub const HOT_TRACK: Color = Color(0xc2, 0x29, 0x42);
+
+    /// Polished metal from top to bottom: sky, a dark horizon, then light ground.
+    pub const CHROME: [(f32, Color); 5] = [
+        (0.0, Color(0xff, 0xff, 0xff)),
+        (0.45, Color(0xc8, 0xc8, 0xce)),
+        (0.52, Color(0x78, 0x78, 0x80)),
+        (0.6, Color(0xb0, 0xb0, 0xb8)),
+        (1.0, Color(0xf4, 0xf4, 0xf8)),
+    ];
 }
 
 pub mod size {

@@ -1,6 +1,9 @@
 use super::fonts;
 use super::tokens::{color, size, Color, TextStyle};
-use tiny_skia::{FillRule, LineCap, LineJoin, Mask, Paint, Path, PathBuilder, Pixmap, Rect, Stroke, Transform};
+use tiny_skia::{
+    FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Mask, Paint, Path, PathBuilder, Pixmap, Point, Rect,
+    SpreadMode, Stroke, Transform,
+};
 
 /// Which screen edge the widget sits on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +64,17 @@ impl Canvas {
 
     pub fn fill(&mut self, path: &Path, c: Color, alpha: f32) {
         self.pixels.fill_path(path, &paint(c, alpha), FillRule::Winding, self.to_screen(), None);
+    }
+
+    /// Fills with colours running down from `top` to `bottom`, each at its share of the way.
+    pub fn fill_down(&mut self, path: &Path, top: f32, bottom: f32, colors: &[(f32, Color)]) {
+        let stop = |&(at, c): &(f32, Color)| GradientStop::new(at, tiny_skia::Color::from_rgba8(c.0, c.1, c.2, 255));
+        let (from, to) = (Point::from_xy(0.0, top), Point::from_xy(0.0, bottom));
+        let stops = colors.iter().map(stop).collect();
+        if let Some(shader) = LinearGradient::new(from, to, stops, SpreadMode::Pad, Transform::identity()) {
+            let paint = Paint { shader, anti_alias: true, ..Default::default() };
+            self.pixels.fill_path(path, &paint, FillRule::Winding, self.to_screen(), None);
+        }
     }
 
     pub fn stroke(&mut self, path: &Path, width: f32, c: Color) {

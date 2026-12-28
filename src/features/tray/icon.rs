@@ -1,11 +1,12 @@
-use crate::design_system::tokens::{color, Color};
-use crate::design_system::Canvas;
+use crate::design_system::mark;
 use crate::platform::wide;
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject};
 use windows_sys::Win32::UI::Shell::*;
-use windows_sys::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, DestroyIcon, HICON, ICONINFO};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    CreateIconIndirect, DestroyIcon, GetSystemMetrics, HICON, ICONINFO, SM_CXSMICON,
+};
 
 pub struct TrayIcon(NOTIFYICONDATAW);
 
@@ -43,24 +44,19 @@ impl Drop for TrayIcon {
     }
 }
 
-/// Four bars, like the strip on the screen edge.
+/// Drawn at the size the taskbar shows, since Windows blurs a picture it has to shrink.
 fn picture() -> HICON {
-    const SIZE: f32 = 32.0;
-    const BARS: [(f32, Color); 4] = [(14.0, color::INK), (24.0, color::COOL), (18.0, color::INK), (10.0, color::INK)];
-    let mut c = Canvas::new(SIZE, SIZE, 1.0);
-    for (i, (height, ink)) in BARS.into_iter().enumerate() {
-        c.round_rect(3.0 + i as f32 * 7.0, SIZE - 4.0 - height, 5.0, height, 1.5, ink);
-    }
-    let mut pixels = c.into_pixels().take();
+    let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
+    let mut pixels = mark(size as u32).into_pixels().take();
     // Windows wants blue first and colours not multiplied by alpha.
     for p in pixels.as_chunks_mut::<4>().0 {
         let alpha = u32::from(p[3]).max(1);
         let plain = |v: u8| (u32::from(v) * 255 / alpha).min(255) as u8;
         (p[0], p[1], p[2]) = (plain(p[2]), plain(p[1]), plain(p[0]));
     }
-    let mask = [0u8; (SIZE as usize * SIZE as usize) / 8];
+    // One bit per pixel, in rows of whole 16-bit words.
+    let mask = vec![0u8; (size as usize).div_ceil(16) * 2 * size as usize];
     unsafe {
-        let size = SIZE as i32;
         let picture = CreateBitmap(size, size, 1, 32, pixels.as_ptr().cast());
         let mask = CreateBitmap(size, size, 1, 1, mask.as_ptr().cast());
         let info = ICONINFO { fIcon: 1, xHotspot: 0, yHotspot: 0, hbmMask: mask, hbmColor: picture };

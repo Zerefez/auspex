@@ -4,8 +4,10 @@ mod canvas;
 pub mod components;
 mod fonts;
 pub mod icons;
+mod mark;
 pub mod tokens;
 mod tone;
 
 pub use canvas::{Canvas, Side};
+pub use mark::mark;
 pub use tone::{Palette, Tone};

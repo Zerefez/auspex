@@ -37,6 +37,8 @@ examples/preview.rs saves every state as a picture
 
 **Change the look:** `design_system/tokens.rs`.
 
+**Change the icon:** `design_system/mark.rs`, then `cargo run --example icon`.
+
 **Add a reading:** make a folder in `features/`, implement `Section` for it, and list it in `widget/snapshot.rs`.
 
 **Add your motherboard:** list its fan headers in `features/fans/board.rs`.
