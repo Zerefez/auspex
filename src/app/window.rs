@@ -20,8 +20,10 @@ const READING: u32 = WM_APP + 1;
 const TRAY: u32 = WM_APP + 2;
 const ASKED_TO_OPEN: u32 = WM_APP + 3;
 pub const DRIVER_DONE: u32 = WM_APP + 4;
+pub const RESTART: u32 = WM_APP + 5;
 
 const SETTING_FAILED: &str = "Could not change this setting.";
+const RESTART_FAILED: &str = "Could not start Auspex again.";
 const DRIVER_FAILED: &str = "Could not finish installing PawnIO. You can also get it from https://pawnio.eu.";
 
 /// Long enough that brushing past the edge, or using a scrollbar there, does nothing.
@@ -35,6 +37,7 @@ struct App {
     tray: TrayIcon,
     mouse_inside: bool,
     taskbar_created: u32,
+    restarting: bool,
 }
 
 thread_local! {
@@ -49,7 +52,7 @@ fn with_app<T>(work: impl FnOnce(&mut App) -> T) -> Option<T> {
 
 /// Runs the widget until it is closed. A second copy opens the first one instead.
 pub fn run() {
-    let Some(_only_copy) = process::claim_name(NAME) else {
+    let Some(only_copy) = process::claim_name(NAME) else {
         unsafe { PostMessageW(FindWindowW(wide(NAME).as_ptr(), null()), ASKED_TO_OPEN, 0, 0) };
         return;
     };
@@ -63,6 +66,7 @@ pub fn run() {
         tray: TrayIcon::new(window, TRAY, "Auspex"),
         mouse_inside: false,
         taskbar_created: listen_for_taskbar(window),
+        restarting: false,
     };
     APP.with(|slot| *slot.borrow_mut() = Some(app));
 
@@ -72,7 +76,12 @@ pub fn run() {
     while unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } > 0 {
         unsafe { DispatchMessageW(&message) };
     }
-    APP.with(|slot| *slot.borrow_mut() = None);
+    let app = APP.with(|slot| slot.borrow_mut().take());
+    if app.is_some_and(|app| app.restarting) {
+        // The next copy closes at once if the name is still taken.
+        drop(only_copy);
+        report(null_mut(), RESTART_FAILED, Some(process::start_again()));
+    }
 }
 
 /// The first start on a PC without PawnIO. Installing a driver needs a clear yes.
@@ -145,6 +154,11 @@ unsafe extern "system" fn handle(window: HWND, message: u32, w: WPARAM, l: LPARA
             let result = with_app(|app| app.controller.release(l as i16 as i32, (l >> 16) as i16 as i32));
             ReleaseCapture();
             report(window, SETTING_FAILED, result);
+            return 0;
+        }
+        RESTART => {
+            with_app(|app| app.restarting = true);
+            DestroyWindow(window);
             return 0;
         }
         DRIVER_DONE => {

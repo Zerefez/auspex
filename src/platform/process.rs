@@ -9,6 +9,12 @@ pub fn trim_memory() {
     unsafe { K32EmptyWorkingSet(GetCurrentProcess()) };
 }
 
+/// Starts this program once more, from the same path. If the file there has been replaced
+/// since, that is the new version.
+pub fn start_again() -> std::io::Result<()> {
+    std::process::Command::new(std::env::current_exe()?).spawn().map(drop)
+}
+
 /// Holds a name while this program runs. `None` means another copy already does.
 pub fn claim_name(name: &str) -> Option<Handle> {
     let name = wide(name);

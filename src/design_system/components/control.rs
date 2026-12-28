@@ -36,3 +36,22 @@ pub fn segments(c: &mut Canvas, left: f32, middle: f32, names: &[&str], picked: 
         c.text(x + indent, middle + 4.6, name, text::CAPTION, ink);
     }
 }
+
+const PUSH_WIDTH: f32 = 84.0;
+const PUSH_HEIGHT: f32 = 32.0;
+
+/// A push button that ends at `right`. A busy one can't be used now.
+pub fn push_button(c: &mut Canvas, right: f32, middle: f32, name: &str, busy: bool) {
+    const RADIUS: f32 = 8.0;
+    let colors = c.colors();
+    let (body, ink) = if busy { (colors.track, colors.muted) } else { (colors.ink, colors.surface) };
+    let left = right - PUSH_WIDTH;
+    c.round_rect(left, middle - PUSH_HEIGHT / 2.0, PUSH_WIDTH, PUSH_HEIGHT, RADIUS, body);
+    let indent = (PUSH_WIDTH - Canvas::text_width(name, text::BODY)) / 2.0;
+    c.text(left + indent, middle + 5.0, name, text::BODY, ink);
+}
+
+/// Whether a point is on the push button drawn at the same place.
+pub fn on_push_button(right: f32, middle: f32, x: f32, y: f32) -> bool {
+    (right - PUSH_WIDTH..right).contains(&x) && (y - middle).abs() < PUSH_HEIGHT / 2.0
+}

@@ -10,6 +10,7 @@ pub enum Choice {
     LeftEdge,
     OverFullScreen,
     StartWithWindows,
+    Restart,
     Quit,
 }
 
@@ -29,6 +30,7 @@ pub fn show(owner: HWND, checked: Checked) -> Option<Choice> {
         (Choice::LeftEdge, "Left screen edge", checked.left_edge),
         (Choice::OverFullScreen, "Show over full-screen apps", checked.over_full_screen),
         (Choice::StartWithWindows, "Start with Windows", checked.start_with_windows),
+        (Choice::Restart, "Restart", false),
         (Choice::Quit, "Quit", false),
     ];
     let picked = unsafe {

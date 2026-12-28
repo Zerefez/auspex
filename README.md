@@ -21,9 +21,9 @@ HWiNFO and Fan Control are not needed.
 | Rest the mouse on the strip at the screen edge | See the main numbers |
 | Click | Open the full panel |
 | Click the pin | Keep the panel open |
-| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme, pick which readings to show, see the version |
+| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme, pick which readings to show, see the version, restart |
 | Drag up or down | Move the widget along the edge |
-| Right-click the widget or its icon by the clock | Open settings, change edge, start with Windows, quit |
+| Right-click the widget or its icon by the clock | Open settings, change edge, start with Windows, restart, quit |
 
 The last reading can't be turned off. A reading that is off still warns in the panel's title when it runs hot.
 

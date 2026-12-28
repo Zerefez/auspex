@@ -41,6 +41,7 @@ pub enum Button {
     StartWithWindows,
     Theme(Theme),
     Reading(Reading),
+    Restart,
 }
 
 /// How to draw, and what the user has chosen.

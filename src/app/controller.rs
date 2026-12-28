@@ -4,7 +4,7 @@ use super::sampler::Sampler;
 use super::settings::Settings;
 use super::stage::Stage;
 use super::state::{Action, State};
-use super::window::DRIVER_DONE;
+use super::window::{DRIVER_DONE, RESTART};
 use crate::design_system::Side;
 use crate::features::tray::{Checked, Choice};
 use crate::features::{driver, startup};
@@ -164,6 +164,10 @@ impl Controller {
                 self.install_driver();
                 return Ok(());
             }
+            Some(Button::Restart) => {
+                self.restart();
+                return Ok(());
+            }
             Some(Button::StartWithWindows) => return self.switch_startup(),
             Some(Button::Theme(theme)) => self.settings.theme = theme,
             Some(Button::Reading(reading)) => self.settings.shown = self.settings.shown.toggled(reading),
@@ -237,9 +241,15 @@ impl Controller {
                 self.save_settings();
             }
             Choice::StartWithWindows => return self.switch_startup(),
+            Choice::Restart => self.restart(),
             Choice::Quit => {}
         }
         Ok(())
+    }
+
+    /// Closing the window belongs to the window, and must wait until this is free.
+    fn restart(&self) {
+        unsafe { PostMessageW(self.window, RESTART, 0, 0) };
     }
 
     fn switch_side(&mut self) {

@@ -1,7 +1,7 @@
 use super::header::{self, HEADER};
 use super::shown::Reading;
 use super::{Button, Style};
-use crate::design_system::components::{background, heading, segments, switch};
+use crate::design_system::components::{background, heading, on_push_button, push_button, segments, switch};
 use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Theme, Tone};
 use tiny_skia::Pixmap;
@@ -14,7 +14,7 @@ const THEMES_LEFT: f32 = RIGHT - Theme::ALL.len() as f32 * size::SEGMENT_WIDTH;
 const ROW: f32 = 40.0;
 const GROUP_TITLE: f32 = 42.0;
 const GROUP_END: f32 = 8.0;
-const ABOUT_HEIGHT: f32 = 52.0;
+const ABOUT_HEIGHT: f32 = 68.0;
 
 const fn group_height(rows: usize) -> f32 {
     GROUP_TITLE + rows as f32 * ROW + GROUP_END
@@ -25,6 +25,7 @@ const STARTUP_ROW: f32 = GENERAL + GROUP_TITLE;
 const THEME_ROW: f32 = STARTUP_ROW + ROW;
 const TELEMETRY: f32 = GENERAL + group_height(2);
 const ABOUT: f32 = TELEMETRY + group_height(Reading::ALL.len());
+const RESTART_MIDDLE: f32 = ABOUT + ABOUT_HEIGHT / 2.0;
 const HEIGHT: f32 = ABOUT + ABOUT_HEIGHT;
 
 /// Every reading with the top of its row.
@@ -44,6 +45,9 @@ pub fn button_at(x: f32, y: f32) -> Option<Button> {
         return themes
             .find(|(i, _)| (left(*i)..left(*i) + size::SEGMENT_WIDTH).contains(&x))
             .map(|(_, theme)| Button::Theme(theme));
+    }
+    if on_push_button(RIGHT, RESTART_MIDDLE, x, y) {
+        return Some(Button::Restart);
     }
     reading_rows().find(|(_, top)| in_row(*top)).map(|(reading, _)| Button::Reading(reading))
 }
@@ -66,7 +70,9 @@ pub fn draw(style: Style) -> Pixmap {
     }
 
     let p = background(&mut c, ABOUT, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
-    heading(&mut c, ABOUT + 31.0, "Auspex", VERSION, &p);
+    c.text(size::MARGIN, ABOUT + 30.0, "Auspex", text::TITLE, p.ink);
+    c.text(size::MARGIN, ABOUT + 48.0, VERSION, text::CAPTION, p.muted);
+    push_button(&mut c, RIGHT, RESTART_MIDDLE, "Restart", false);
     c.frame(style.side);
     c.into_pixels()
 }
@@ -90,6 +96,7 @@ mod tests {
         assert_eq!(button_at(100.0, STARTUP_ROW + 20.0), Some(Button::StartWithWindows));
         assert_eq!(button_at(THEMES_LEFT + 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Dark)));
         assert_eq!(button_at(RIGHT - 5.0, THEME_ROW + 20.0), Some(Button::Theme(Theme::Light)));
+        assert_eq!(button_at(RIGHT - 40.0, RESTART_MIDDLE), Some(Button::Restart));
         for (reading, top) in reading_rows() {
             assert_eq!(button_at(300.0, top + 20.0), Some(Button::Reading(reading)));
         }
@@ -99,6 +106,6 @@ mod tests {
     fn nothing_happens_between_the_rows() {
         assert_eq!(button_at(50.0, THEME_ROW + 20.0), None);
         assert_eq!(button_at(300.0, TELEMETRY + 20.0), None);
-        assert_eq!(button_at(300.0, ABOUT + 20.0), None);
+        assert_eq!(button_at(100.0, RESTART_MIDDLE), None);
     }
 }
