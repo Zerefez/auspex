@@ -41,14 +41,12 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Slot(pub u32, pub u32, pub u32);
 
-/// What every maker's driver tells Windows.
+/// What every maker's driver tells Windows, and quickly.
 #[derive(Default)]
 pub struct Vitals {
     pub celsius: Option<f64>,
-    pub load: Option<f64>,
     pub memory_gib: Option<f64>,
     pub fan_rpm: Option<f64>,
-    pub max_fan_rpm: Option<f64>,
     /// Power as a part of the card's limit, from 0 to 1.
     pub power_share: Option<f64>,
 }
@@ -62,11 +60,11 @@ pub struct Card {
     pub built_in: bool,
     /// Its own memory, in bytes.
     pub memory: u64,
+    pub max_fan_rpm: Option<f64>,
     /// The parts that draw and compute. Asking about the others is slow.
     engines: Vec<u32>,
     memory_segments: Vec<u32>,
     before: Option<(Instant, Vec<i64>)>,
-    load: Option<f64>,
 }
 
 impl Card {
@@ -107,6 +105,8 @@ impl Card {
         let counts = unsafe { counts.QueryResult.AdapterInformation };
         let maker = Maker::from_id(ids.DeviceIds.VendorID);
         let memory = sizes.DedicatedVideoMemorySize;
+        // Older drivers do not have these.
+        let limits = adapter.info::<D3DKMT_ADAPTER_PERFDATACAPS>(KMTQAITYPE_ADAPTERPERFDATA_CAPS);
         Some(Card {
             name: product(&until_zero(&text.AdapterString)),
             maker,
@@ -115,35 +115,27 @@ impl Card {
                 || (maker == Maker::Intel && place.BusNumber == 0)
                 || memory < 1 << 30,
             memory,
+            max_fan_rpm: limits.map(|limits| f64::from(limits.MaxFanRPM)).filter(|rpm| *rpm > 0.0),
             engines: (0..counts.NodeCount).filter(|node| adapter.counts_as_load(*node)).collect(),
             memory_segments: (0..counts.NbSegments).filter(|segment| adapter.is_own_memory(*segment)).collect(),
             before: None,
-            load: None,
             adapter,
         })
     }
 
     /// `None` means that the card is gone, for example after a driver update.
-    ///
-    /// The load is slow to read here, and now and then very slow, so it is optional.
-    /// Without it the last one stays, and the next one is the average since then.
-    pub fn read(&mut self, with_load: bool) -> Option<Vitals> {
-        if with_load {
-            self.load = self.read_load()?;
-        }
+    pub fn read(&self) -> Option<Vitals> {
         let resident = self.memory_segments.iter().map(|s| Some(self.adapter.segment(*s)?.BytesResident));
         let resident: u64 = resident.sum::<Option<_>>()?;
-        let mut vitals = Vitals { load: self.load, memory_gib: Some(resident as f64 / GIB), ..Default::default() };
-        // Older drivers do not have these.
+        let mut vitals = Vitals { memory_gib: Some(resident as f64 / GIB), ..Default::default() };
+        // Older drivers do not have these either.
         if let Some(now) = self.adapter.info::<D3DKMT_ADAPTER_PERFDATA>(KMTQAITYPE_ADAPTERPERFDATA) {
             let tenths = |value: u32| (value > 0).then(|| f64::from(value) / 10.0);
             vitals.celsius = tenths(now.Temperature);
             vitals.power_share = tenths(now.Power).map(|percent| percent / 100.0);
-            let limits = self.adapter.info::<D3DKMT_ADAPTER_PERFDATACAPS>(KMTQAITYPE_ADAPTERPERFDATA_CAPS);
-            vitals.max_fan_rpm = limits.map(|l| f64::from(l.MaxFanRPM)).filter(|rpm| *rpm > 0.0);
             // Without a top speed, zero means "unknown" and not "standing still".
             let fan_rpm = Some(f64::from(now.FanRPM));
-            vitals.fan_rpm = fan_rpm.filter(|rpm| *rpm > 0.0 || vitals.max_fan_rpm.is_some());
+            vitals.fan_rpm = fan_rpm.filter(|rpm| *rpm > 0.0 || self.max_fan_rpm.is_some());
         }
         Some(vitals)
     }
@@ -154,13 +146,13 @@ impl Card {
         Some(hertz as f64 / 1e6)
     }
 
-    /// The outer `None` means that the card is gone, the inner one that it is too early.
-    #[allow(clippy::option_option)]
-    fn read_load(&mut self) -> Option<Option<f64>> {
+    /// The average since the last time. `None` if that was only a moment ago, or too long ago to
+    /// say anything about now. This is slow, and now and then very slow.
+    pub fn load(&mut self) -> Option<f64> {
         let times = self.engines.iter().map(|e| self.adapter.running_time(*e)).collect::<Option<Vec<_>>>()?;
         let now = Instant::now();
-        let before = self.before.replace((now, times.clone()));
-        Some(before.and_then(|(then, before)| busiest(&before, &times, now.duration_since(then).as_secs_f64())))
+        let (then, before) = self.before.replace((now, times.clone()))?;
+        busiest(&before, &times, now.duration_since(then).as_secs_f64())
     }
 }
 
@@ -168,8 +160,9 @@ impl Card {
 /// times are in steps of 100 ns.
 fn busiest(before: &[i64], now: &[i64], seconds: f64) -> Option<f64> {
     const SHORTEST: f64 = 0.05;
+    const LONGEST: f64 = 15.0;
     let most = before.iter().zip(now).map(|(before, now)| now - before).max()?;
-    (seconds >= SHORTEST).then(|| (most as f64 / 1e7 / seconds * 100.0).clamp(0.0, 100.0))
+    (SHORTEST..LONGEST).contains(&seconds).then(|| (most as f64 / 1e7 / seconds * 100.0).clamp(0.0, 100.0))
 }
 
 fn until_zero(text: &[u16]) -> String {
@@ -275,6 +268,7 @@ mod tests {
         assert_eq!(busiest(&[0, 100], &[2_500_000, 5_000_100], 1.0), Some(50.0));
         assert_eq!(busiest(&[0], &[20_000_000], 1.0), Some(100.0));
         assert_eq!(busiest(&[0], &[1], 0.0), None);
+        assert_eq!(busiest(&[0], &[36_000_000_000], 7_200.0), None, "half the time of a long game");
         assert_eq!(busiest(&[], &[], 1.0), None);
     }
 }

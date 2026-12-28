@@ -34,6 +34,11 @@ impl View {
     pub fn is_page(self) -> bool {
         matches!(self, View::Open | View::Settings | View::Programs)
     }
+
+    /// Whether it is about what the sensors read, and says it in numbers.
+    pub fn shows_numbers(self) -> bool {
+        matches!(self, View::Peek | View::Open)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

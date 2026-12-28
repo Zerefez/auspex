@@ -26,6 +26,8 @@ pub struct Controller {
     state: State,
     settings: Settings,
     settings_file: PathBuf,
+    /// By a full-screen program, and the user does not want the widget on top of those.
+    is_covered: bool,
     press: Option<Press>,
     /// The panel's top edge, kept in place while the user goes between pages.
     held_top: Option<i32>,
@@ -50,6 +52,7 @@ impl Controller {
             state: State::default(),
             settings: Settings::load(&settings_file),
             settings_file,
+            is_covered: false,
             press: None,
             held_top: None,
             starts_with_windows: false,
@@ -65,7 +68,7 @@ impl Controller {
 
     fn tell_sampler(&self) {
         let built_in_gpu = self.settings.shown.has(Reading::BuiltInGpu);
-        self.sampler.want(Wanted { view: self.state.view, built_in_gpu });
+        self.sampler.want(Wanted { view: self.state.view, built_in_gpu, is_covered: self.is_covered });
     }
 
     pub fn view(&self) -> View {
@@ -93,11 +96,19 @@ impl Controller {
 
     /// New readings have arrived.
     pub fn refresh(&mut self) {
-        let visible = self.settings.over_full_screen || !self.stage.is_covered();
-        if visible {
+        let is_covered = !self.settings.over_full_screen && self.stage.is_covered();
+        if is_covered != self.is_covered {
+            self.is_covered = is_covered;
+            self.tell_sampler();
+            if !is_covered {
+                // This reading still left out what nobody could see. The next one comes in a moment.
+                return;
+            }
+        }
+        if !is_covered {
             self.redraw();
         }
-        self.stage.set_visible(visible);
+        self.stage.set_visible(!is_covered);
     }
 
     /// The list of programs has changed.

@@ -10,7 +10,7 @@ const MODULE: &[u8] = include_bytes!("../../../modules/LpcIO.bin");
 
 const NUVOTON_COUNTS: [u16; 7] = [0x4B0, 0x4B2, 0x4B4, 0x4B6, 0x4B8, 0x4BA, 0x4CC];
 const NUVOTON_EC_FIRST: u16 = 0x140;
-const NUVOTON_EC_FANS: u16 = 16;
+const NUVOTON_EC_FANS: usize = 16;
 /// (high byte, low byte)
 const ITE_COUNTS: [(u8, u8); 6] = [(0x18, 0x0D), (0x19, 0x0E), (0x1A, 0x0F), (0x81, 0x80), (0x83, 0x82), (0x4D, 0x4C)];
 
@@ -42,21 +42,28 @@ impl FanChip {
         &self.found.name
     }
 
-    /// One entry per header, in rpm. 0 means stopped or empty.
-    pub fn speeds(&self) -> Vec<Option<f64>> {
-        let Some(_bus) = self.isa.take() else { return Vec::new() };
+    /// The speeds at these headers, in rpm. 0 means stopped or empty. The chip is slow, so this
+    /// asks for no more than what is needed.
+    pub fn speeds<const N: usize>(&self, headers: [Option<usize>; N]) -> [Option<f64>; N] {
+        let Some(_bus) = self.isa.take() else { return [None; N] };
+        headers.map(|header| self.speed(header?))
+    }
+
+    /// The bus must be taken.
+    fn speed(&self, header: usize) -> Option<f64> {
         match self.found.layout {
             Layout::Nuvoton { fans } => {
-                NUVOTON_COUNTS[..fans].iter().map(|&r| nuvoton_count(self.banked(r)?, self.banked(r + 1)?)).collect()
+                let first = *NUVOTON_COUNTS[..fans].get(header)?;
+                nuvoton_count(self.banked(first)?, self.banked(first + 1)?)
             }
-            Layout::NuvotonEc => (0..NUVOTON_EC_FANS)
-                .map(|i| NUVOTON_EC_FIRST + i * 2)
-                .map(|r| nuvoton_speed(self.paged(r)?, self.paged(r + 1)?))
-                .collect(),
-            Layout::Ite { fans } => ITE_COUNTS[..fans]
-                .iter()
-                .map(|&(high, low)| ite_count(self.indexed(high)?, self.indexed(low)?))
-                .collect(),
+            Layout::NuvotonEc => {
+                let first = (NUVOTON_EC_FIRST..).step_by(2).take(NUVOTON_EC_FANS).nth(header)?;
+                nuvoton_speed(self.paged(first)?, self.paged(first + 1)?)
+            }
+            Layout::Ite { fans } => {
+                let (high, low) = *ITE_COUNTS[..fans].get(header)?;
+                ite_count(self.indexed(high)?, self.indexed(low)?)
+            }
         }
     }
 
@@ -115,8 +122,8 @@ impl FanMonitor {
     }
 
     pub fn read(&self) -> BoardFans {
-        let speeds = self.chip.as_ref().map(FanChip::speeds).unwrap_or_default();
-        let at = |index: Option<usize>| speeds.get(index?).copied().flatten();
-        BoardFans { cpu: at(self.cpu), pump: at(self.pump) }
+        let headers = [self.cpu, self.pump];
+        let [cpu, pump] = self.chip.as_ref().map_or([None; 2], |chip| chip.speeds(headers));
+        BoardFans { cpu, pump }
     }
 }

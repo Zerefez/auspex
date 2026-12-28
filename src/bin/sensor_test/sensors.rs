@@ -1,7 +1,7 @@
 use auspex::features::cpu::{Clocks, CpuSensor};
 use auspex::features::fans::{FanChip, FanMonitor};
 use auspex::features::format::number;
-use auspex::features::gpu::{GpuReading, GpuSensor, Kind};
+use auspex::features::gpu::{Ask, GpuReading, GpuSensor, Kind};
 use auspex::features::memory::read_memory;
 use auspex::platform::registry;
 
@@ -38,7 +38,7 @@ impl Sensors {
             cpu_load: self.cpu.load(),
             clocks: self.cpu.clocks(),
             memory_gib: read_memory().used,
-            gpu: self.gpu.as_mut().and_then(|gpu| gpu.read(true, true)).unwrap_or_default(),
+            gpu: self.gpu.as_mut().and_then(|gpu| gpu.read(Ask::Yes, true)).unwrap_or_default(),
             cpu_fan: fans.cpu,
             pump: fans.pump,
         }
@@ -58,9 +58,9 @@ impl Sensors {
 /// All of them, also those that the widget does not show.
 fn describe_cards() -> String {
     let mut cards = GpuSensor::all();
-    cards.iter_mut().for_each(|card| drop(card.read(true, true)));
+    cards.iter_mut().for_each(|card| drop(card.read(Ask::Yes, true)));
     std::thread::sleep(std::time::Duration::from_secs(1));
-    let lines = cards.iter_mut().filter_map(|card| card.read(true, true)).map(|r| {
+    let lines = cards.iter_mut().filter_map(|card| card.read(Ask::Yes, true)).map(|r| {
         let kind = if r.built_in { "built in" } else { "separate" };
         let values = [
             number(r.celsius, 0, " °C"),

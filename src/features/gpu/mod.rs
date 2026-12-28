@@ -16,7 +16,7 @@ pub use card::Kind;
 pub use monitor::{has_second, GpuMonitor};
 pub use section::BuiltInGpu;
 #[cfg(windows)]
-pub use sensor::GpuSensor;
+pub use sensor::{Ask, GpuSensor};
 
 use crate::design_system::components::Sample;
 use crate::design_system::Tone;

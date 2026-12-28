@@ -1,5 +1,5 @@
 use super::card::{Card, Kind};
-use super::{GpuReading, GpuSensor};
+use super::{Ask, GpuReading, GpuSensor};
 use crate::design_system::Tone;
 use crate::features::history::History;
 use crate::features::limits::Limits;
@@ -36,8 +36,8 @@ impl GpuMonitor {
         }
     }
 
-    pub fn read(&mut self, with_load: bool, with_clock: bool) -> GpuReading {
-        let reading = self.sensor.as_mut().and_then(|sensor| sensor.read(with_load, with_clock));
+    pub fn read(&mut self, load: Ask, with_clock: bool) -> GpuReading {
+        let reading = self.sensor.as_mut().and_then(|sensor| sensor.read(load, with_clock));
         match &reading {
             // While its driver is updated, built-in graphics must not take its place for good.
             Some(reading) if !reading.built_in => self.kind = Kind::Separate,

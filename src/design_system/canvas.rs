@@ -160,7 +160,8 @@ impl Canvas {
         let (width, body) = (self.pixels.width(), self.pixels.height());
         let whole = ((self.height + 2.0 * size::FLARE) * self.scale).round() as u32;
         let above = whole.saturating_sub(body) / 2;
-        let mut panel = Pixmap::new(width, whole.max(body)).expect("the size is never zero");
+        let height = whole.max(body);
+        let mut panel = Pixmap::new(width, height).expect("the size is never zero");
         let line = (size::HAIRLINE * self.scale).ceil() as u32;
 
         // The curves continue the first and the last block, without the line above the first.
@@ -173,19 +174,31 @@ impl Canvas {
 
         let edges = |inset: f32| {
             let design = |pixels: u32| pixels as f32 / self.scale;
-            notch(side, design(width), [design(above), design(above + body), design(panel.height())], inset)
+            notch(side, design(width), [design(above), design(above + body), design(height)], inset)
         };
-        let half = 0.5 / self.scale;
-        let (shape, outline) = (edges(0.0), edges(half));
-        if let (Some(mut mask), Some(shape)) = (Mask::new(panel.width(), panel.height()), shape) {
+        if let (Some(mut mask), Some(shape)) = (Mask::new(width, height), edges(0.0)) {
             mask.fill_path(&shape, FillRule::Winding, true, self.to_screen());
-            panel.apply_mask(&mask);
+            cut_out(&mut panel, &mask);
         }
-        if let Some(outline) = outline {
+        let half = 0.5 / self.scale;
+        if let Some(outline) = edges(half) {
             let stroke = Stroke { width: 2.0 * half, ..Default::default() };
             panel.stroke_path(&outline, &paint(self.colors.ink, 0.14), &stroke, self.to_screen(), None);
         }
         panel
+    }
+}
+
+/// Like `Pixmap::apply_mask`, but without any work on what is not cut off, which is nearly
+/// all of a panel.
+fn cut_out(picture: &mut Pixmap, mask: &Mask) {
+    let (pixels, _) = picture.data_mut().as_chunks_mut::<4>();
+    for (pixel, &cover) in pixels.iter_mut().zip(mask.data()) {
+        if cover < u8::MAX {
+            for part in pixel {
+                *part = ((u16::from(*part) * u16::from(cover) + 255) >> 8) as u8;
+            }
+        }
     }
 }
 
