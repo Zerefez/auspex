@@ -1,6 +1,6 @@
 use super::header::HEADER;
 use super::{Button, Problem};
-use crate::design_system::components::{background, on_push_button, push_button};
+use crate::design_system::components::{background, on_push_button, push_button, Push};
 use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Tone};
 
@@ -15,7 +15,8 @@ pub fn draw(c: &mut Canvas, problem: Problem, installing: bool) {
     let sensors = if problem == Problem::NoFanDriver { "Motherboard fans" } else { "CPU and fan sensors" };
     c.text(size::MARGIN, HEADER + 30.0, sensors, text::BODY, p.ink);
     c.text(size::MARGIN, HEADER + 48.0, "need this free driver", text::BODY, p.ink);
-    push_button(c, RIGHT, MIDDLE, if installing { "Installing" } else { "Install" }, installing);
+    let (name, push) = if installing { ("Installing", Push::Busy) } else { ("Install", Push::Main) };
+    push_button(c, RIGHT, MIDDLE, name, push);
 }
 
 pub fn button_at(x: f32, y: f32) -> Option<Button> {

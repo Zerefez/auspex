@@ -1,7 +1,7 @@
 use super::header::{self, HEADER};
 use super::shown::Reading;
 use super::{Button, Snapshot, Style};
-use crate::design_system::components::{background, heading, on_push_button, push_button, segments, switch};
+use crate::design_system::components::{background, heading, on_push_button, push_button, segments, switch, Push};
 use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Theme, Tone, Zoom};
 use crate::features::update::{Status, Version};
@@ -12,7 +12,9 @@ const RIGHT: f32 = size::PANEL_WIDTH - size::MARGIN;
 const ROW: f32 = 40.0;
 const GROUP_TITLE: f32 = 42.0;
 const GROUP_END: f32 = 8.0;
-const ABOUT_HEIGHT: f32 = 68.0;
+const ABOUT_ROW: f32 = 52.0;
+const ABOUT_EDGE: f32 = 8.0;
+const ABOUT_HEIGHT: f32 = 2.0 * (ABOUT_ROW + ABOUT_EDGE);
 
 const fn group_height(rows: usize) -> f32 {
     GROUP_TITLE + rows as f32 * ROW + GROUP_END
@@ -53,22 +55,30 @@ fn about(snapshot: &Snapshot) -> f32 {
     TELEMETRY + group_height(reading_rows(snapshot).count())
 }
 
-/// The line below the name, and the button beside it. A busy one can't be used now.
-fn about_text(update: Status) -> (String, &'static str, Option<Button>) {
-    let now = Version::current();
-    let restart = ("Restart", Some(Button::Restart));
-    let (line, (name, button)) = match update {
-        Status::Unknown => (format!("Version {now}"), restart),
-        Status::CheckFailed => (format!("Version {now}, could not check"), restart),
-        Status::Latest => (format!("Version {now}, up to date"), restart),
-        Status::Ready(new) => (format!("Version {new} is ready"), ("Update", Some(Button::Update))),
-        Status::Installing(new) => (format!("Getting version {new}"), ("Updating", None)),
-    };
-    (line, name, button)
+/// The line below the version, and the button beside it.
+fn update_text(update: Status) -> (String, &'static str, Push) {
+    match update {
+        Status::Unknown => (String::new(), "Check", Push::Quiet),
+        Status::Checking => ("Looking for a newer version".into(), "Checking", Push::Busy),
+        Status::CheckFailed => ("Could not look for updates".into(), "Check", Push::Quiet),
+        Status::Latest => ("Up to date".into(), "Check", Push::Quiet),
+        Status::Ready(new) => (format!("Version {new} is ready"), "Update", Push::Main),
+        Status::Installing(new) => (format!("Getting version {new}"), "Updating", Push::Busy),
+    }
 }
 
-fn about_button(snapshot: &Snapshot) -> f32 {
-    about(snapshot) + ABOUT_HEIGHT / 2.0
+fn update_button(update: Status) -> Option<Button> {
+    match update {
+        Status::Ready(_) => Some(Button::Update),
+        Status::Checking | Status::Installing(_) => None,
+        Status::Unknown | Status::CheckFailed | Status::Latest => Some(Button::CheckForUpdates),
+    }
+}
+
+/// The middle of the row with the version, and of the one below it.
+fn about_rows(snapshot: &Snapshot) -> (f32, f32) {
+    let first = about(snapshot) + ABOUT_EDGE + ABOUT_ROW / 2.0;
+    (first, first + ABOUT_ROW)
 }
 
 pub fn button_at(snapshot: &Snapshot, update: Status, x: f32, y: f32) -> Option<Button> {
@@ -82,8 +92,12 @@ pub fn button_at(snapshot: &Snapshot, update: Status, x: f32, y: f32) -> Option<
     if in_row(ZOOM_ROW) {
         return choice_at(&Zoom::ALL, x).map(Button::Zoom);
     }
-    if on_push_button(RIGHT, about_button(snapshot), x, y) {
-        return about_text(update).2;
+    let (update_row, restart_row) = about_rows(snapshot);
+    if on_push_button(RIGHT, update_row, x, y) {
+        return update_button(update);
+    }
+    if on_push_button(RIGHT, restart_row, x, y) {
+        return Some(Button::Restart);
     }
     reading_rows(snapshot).find(|(_, top)| in_row(*top)).map(|(reading, _)| Button::Reading(reading))
 }
@@ -105,11 +119,13 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
         switch(&mut c, RIGHT, top + ROW / 2.0, style.shown.has(reading), style.shown.is_last(reading));
     }
 
-    let (line, name, button) = about_text(style.update);
-    let p = background(&mut c, about, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
-    c.text(size::MARGIN, about + 30.0, "Auspex", text::TITLE, p.ink);
-    c.text(size::MARGIN, about + 48.0, &line, text::CAPTION, p.muted);
-    push_button(&mut c, RIGHT, about_button(snapshot), name, button.is_none());
+    background(&mut c, about, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
+    let (update_row, restart_row) = about_rows(snapshot);
+    let (line, name, push) = update_text(style.update);
+    about_row(&mut c, update_row, &format!("Auspex {}", Version::current()), &line);
+    push_button(&mut c, RIGHT, update_row, name, push);
+    about_row(&mut c, restart_row, "Restart", "Only reloads the app");
+    push_button(&mut c, RIGHT, restart_row, "Restart", Push::Quiet);
     c.into_panel(style.side)
 }
 
@@ -123,6 +139,12 @@ fn choices<T: Copy + PartialEq>(c: &mut Canvas, top: f32, title: &str, all: &[T]
     let names: Vec<_> = all.iter().copied().map(name).collect();
     let picked = all.iter().position(|choice| *choice == now).unwrap_or_default();
     segments(c, choices_left(all.len()), top + ROW / 2.0, &names, picked);
+}
+
+fn about_row(c: &mut Canvas, middle: f32, title: &str, line: &str) {
+    let colors = c.colors();
+    c.text(size::MARGIN, middle - 3.0, title, text::TITLE, colors.ink);
+    c.text(size::MARGIN, middle + 15.0, line, text::CAPTION, colors.muted);
 }
 
 fn label(c: &mut Canvas, top: f32, name: &str) {
@@ -148,7 +170,6 @@ mod tests {
                 let middle = choices_left(3) + (i as f32 + 0.5) * size::SEGMENT_WIDTH;
                 assert_eq!(button_at(&s, Status::Latest, middle, ZOOM_ROW + 20.0), Some(Button::Zoom(zoom)));
             }
-            assert_eq!(button_at(&s, Status::Latest, RIGHT - 40.0, about_button(&s)), Some(Button::Restart));
             for (reading, top) in reading_rows(&s) {
                 assert_eq!(button_at(&s, Status::Latest, 300.0, top + 20.0), Some(Button::Reading(reading)));
             }
@@ -162,18 +183,26 @@ mod tests {
         assert_eq!(button_at(&s, Status::Latest, choices_left(3) - 1.0, ZOOM_ROW + 20.0), None);
         assert_eq!(button_at(&s, Status::Latest, RIGHT + 1.0, ZOOM_ROW + 20.0), None);
         assert_eq!(button_at(&s, Status::Latest, 300.0, TELEMETRY + 20.0), None);
-        assert_eq!(button_at(&s, Status::Latest, 100.0, about_button(&s)), None);
+        assert_eq!(button_at(&s, Status::Latest, 100.0, about_rows(&s).1), None);
     }
 
     #[test]
-    fn the_last_button_follows_the_update() {
+    fn updating_and_restarting_are_apart() {
         let s = Snapshot::default();
         let new = Version(9999, 0, 0);
-        let at = |update| button_at(&s, update, RIGHT - 40.0, about_button(&s));
-        assert_eq!(at(Status::Unknown), Some(Button::Restart));
-        assert_eq!(at(Status::CheckFailed), Some(Button::Restart));
-        assert_eq!(at(Status::Ready(new)), Some(Button::Update));
-        assert_eq!(at(Status::Installing(new)), None);
+        let (update_row, restart_row) = about_rows(&s);
+        for (update, button) in [
+            (Status::Unknown, Some(Button::CheckForUpdates)),
+            (Status::Checking, None),
+            (Status::CheckFailed, Some(Button::CheckForUpdates)),
+            (Status::Latest, Some(Button::CheckForUpdates)),
+            (Status::Ready(new), Some(Button::Update)),
+            (Status::Installing(new), None),
+        ] {
+            assert_eq!(button_at(&s, update, RIGHT - 40.0, update_row), button);
+            assert_eq!(update_text(update).2 == Push::Busy, button.is_none());
+            assert_eq!(button_at(&s, update, RIGHT - 40.0, restart_row), Some(Button::Restart));
+        }
     }
 
     #[test]

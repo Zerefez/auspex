@@ -44,8 +44,10 @@ pub enum Button {
     Theme(Theme),
     Zoom(Zoom),
     Reading(Reading),
-    Restart,
+    CheckForUpdates,
     Update,
+    /// Only reloads the program.
+    Restart,
 }
 
 /// How to draw, and what the user has chosen.

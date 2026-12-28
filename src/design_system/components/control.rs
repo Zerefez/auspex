@@ -40,11 +40,25 @@ pub fn segments(c: &mut Canvas, left: f32, middle: f32, names: &[&str], picked: 
 const PUSH_WIDTH: f32 = 84.0;
 const PUSH_HEIGHT: f32 = 32.0;
 
-/// A push button that ends at `right`. A busy one can't be used now.
-pub fn push_button(c: &mut Canvas, right: f32, middle: f32, name: &str, busy: bool) {
+/// How much a push button stands out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Push {
+    /// What the user most likely wants now.
+    Main,
+    Quiet,
+    /// Can't be used now.
+    Busy,
+}
+
+/// A push button that ends at `right`.
+pub fn push_button(c: &mut Canvas, right: f32, middle: f32, name: &str, push: Push) {
     const RADIUS: f32 = 8.0;
     let colors = c.colors();
-    let (body, ink) = if busy { (colors.track, colors.muted) } else { (colors.ink, colors.surface) };
+    let (body, ink) = match push {
+        Push::Main => (colors.ink, colors.surface),
+        Push::Quiet => (colors.track, colors.ink),
+        Push::Busy => (colors.track, colors.muted),
+    };
     let left = right - PUSH_WIDTH;
     c.round_rect(left, middle - PUSH_HEIGHT / 2.0, PUSH_WIDTH, PUSH_HEIGHT, RADIUS, body);
     let indent = (PUSH_WIDTH - Canvas::text_width(name, text::BODY)) / 2.0;

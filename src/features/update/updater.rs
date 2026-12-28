@@ -18,13 +18,19 @@ impl Updater {
         self.status
     }
 
-    /// Looks for a newer version, unless that is known. Calls `on_done` at the end.
-    pub fn check(&mut self, on_done: impl FnOnce() + Send + 'static) {
+    /// Looks for a newer version if that was a while ago. Calls `on_done` at the end.
+    pub fn check_now_and_then(&mut self, on_done: impl FnOnce() + Send + 'static) {
         let is_recent = self.checked.is_some_and(|at| at.elapsed() < BETWEEN_CHECKS);
-        if is_recent || matches!(self.status, Status::Ready(_)) {
-            return;
+        if !is_recent && !matches!(self.status, Status::Ready(_)) {
+            self.check(on_done);
         }
-        self.start(install::latest, on_done);
+    }
+
+    /// Looks for a newer version. Calls `on_done` at the end.
+    pub fn check(&mut self, on_done: impl FnOnce() + Send + 'static) {
+        if self.start(install::latest, on_done) {
+            self.status = Status::Checking;
+        }
     }
 
     /// Installs the version that is ready. Calls `on_done` at the end.

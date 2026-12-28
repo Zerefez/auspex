@@ -70,7 +70,7 @@ impl Controller {
             self.tell_sampler();
             if self.state.view == View::Settings {
                 self.starts_with_windows = startup::is_enabled();
-                self.updater.check(self.tell_window(UPDATE_DONE));
+                self.updater.check_now_and_then(self.tell_window(UPDATE_DONE));
             }
             self.change_view(before.view);
         } else if self.state != before {
@@ -191,6 +191,11 @@ impl Controller {
             }
             Some(Button::Restart) => {
                 self.restart();
+                return Ok(());
+            }
+            Some(Button::CheckForUpdates) => {
+                self.updater.check(self.tell_window(UPDATE_DONE));
+                self.redraw();
                 return Ok(());
             }
             Some(Button::Update) => {

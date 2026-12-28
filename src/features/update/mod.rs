@@ -17,6 +17,7 @@ pub use version::Version;
 pub enum Status {
     #[default]
     Unknown,
+    Checking,
     CheckFailed,
     Latest,
     Ready(Version),

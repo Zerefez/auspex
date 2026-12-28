@@ -83,7 +83,7 @@ Open HWiNFO, turn on **Shared Memory Support** in its settings, and run `sensor_
 
 - It only reads. It never changes clocks, voltages, limits or fan speeds. On some Nuvoton chips it clears one lock bit that hides the fan readings, as HWiNFO does.
 - It installs PawnIO only when you say yes. The installer comes from PawnIO's release page and runs only if its checksum is the one in `features/driver/mod.rs`.
-- It looks for a new version on GitHub when you open Settings, at most once an hour, and installs one only when you click **Update**. The download must match the checksum of that release.
+- It looks for a new version on GitHub when you open Settings, at most once an hour, or when you click **Check**. It installs one only when you click **Update**. The download must match the checksum of that release.
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.
 - A failed reading shows as a dash, never as an old or made-up number.
 - **Start with Windows** runs a copy in Program Files, where only an administrator can change it. The **Update** button updates that copy too. After building a version yourself, turn the option off and on again.
