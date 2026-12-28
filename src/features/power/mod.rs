@@ -2,17 +2,30 @@ use crate::design_system::components::{background, fraction, stacked, value_with
 use crate::design_system::tokens::{size, Color};
 use crate::design_system::{Canvas, Tone};
 use crate::features::cpu::CpuReading;
-use crate::features::format::number;
+use crate::features::format::{number, MISSING};
 use crate::features::gpu::GpuReading;
 use crate::features::{Cell, Section};
 
-const HEIGHT: f32 = 106.0;
+const HEIGHT: f32 = 132.0;
 
 /// The most each chip may draw. They only set the length of the bar.
 const CPU_MAX_WATTS: f64 = 162.0;
 const GPU_MAX_WATTS: f64 = 250.0;
 
-/// CPU and GPU together. A PC has no sensor for the rest, so nothing is guessed.
+/// For the estimate of the whole PC, since hardly any PC has a sensor for that. The
+/// values are typical of a desktop; a meter at the wall is the way to correct them.
+mod estimate {
+    /// Motherboard, memory, drives, fans and pump. They change little with load.
+    pub const REST_WATTS: f64 = 30.0;
+    /// What the motherboard takes in for each watt that reaches the CPU.
+    pub const CPU_SUPPLY: f64 = 1.1;
+    /// The part of the power from the wall that the power supply passes on.
+    pub const EFFICIENCY: f64 = 0.88;
+    /// Finer steps would look more exact than it is.
+    pub const STEP: f64 = 10.0;
+}
+
+/// CPU and GPU together as measured, and the whole PC as an estimate.
 pub struct Power<'a> {
     pub cpu: &'a CpuReading,
     pub gpu: &'a GpuReading,
@@ -26,6 +39,14 @@ impl Power<'_> {
             return self.cpu.watts;
         }
         Some(self.cpu.watts? + self.gpu.watts?)
+    }
+
+    /// From the wall, without the screen.
+    fn whole_system(&self) -> Option<f64> {
+        use estimate::*;
+        let gpu = if self.gpu.built_in { 0.0 } else { self.gpu.watts? };
+        let inside = self.cpu.watts? * CPU_SUPPLY + gpu + REST_WATTS;
+        Some((inside / EFFICIENCY / STEP).round() * STEP)
     }
 
     fn most(&self) -> f64 {
@@ -58,6 +79,8 @@ impl Section for Power<'_> {
         let colors = c.colors();
         let parts = [self.part("CPU", self.cpu.watts, colors.ink), self.part("GPU", self.gpu.watts, colors.second)];
         stacked(c, y + 51.0, &parts);
+        let whole = self.whole_system().map_or(MISSING.into(), |watts| format!("~{watts:.0} W"));
+        value_with_note(c, y + 114.0, "Whole system", &whole, "estimate", &p);
     }
 }
 
@@ -72,6 +95,16 @@ mod tests {
         assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), None);
         let gpu = GpuReading { watts: Some(35.0), ..gpu };
         assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), Some(85.0));
+    }
+
+    #[test]
+    fn the_whole_system_is_estimated_from_both_chips() {
+        let cpu = CpuReading { watts: Some(42.0), ..Default::default() };
+        let gpu = GpuReading { watts: Some(34.0), ..Default::default() };
+        assert_eq!(Power { cpu: &cpu, gpu: &gpu }.whole_system(), Some(130.0));
+        assert_eq!(Power { cpu: &cpu, gpu: &GpuReading::default() }.whole_system(), None);
+        let built_in = GpuReading { built_in: true, ..gpu };
+        assert_eq!(Power { cpu: &cpu, gpu: &built_in }.whole_system(), Some(90.0));
     }
 
     #[test]

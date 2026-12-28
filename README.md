@@ -12,6 +12,7 @@ It is one file, with nothing to install beforehand. It asks for administrator ri
 | CPU temperature, power, clock | AMD Ryzen and Intel Core, with PawnIO |
 | GPU | NVIDIA, AMD and Intel. With several, the one with the most memory of its own. Intel gives no power, and built-in Intel graphics often no temperature |
 | CPU fan and pump | Many Nuvoton and ITE sensor chips, with PawnIO. The pump only on boards listed in `features/fans/board.rs` |
+| Whole system power | An estimate for desktop PCs: CPU and GPU, plus typical values for the other parts and the losses, without the screen. The values are in `features/power/mod.rs` |
 
 HWiNFO and Fan Control are not needed.
 
