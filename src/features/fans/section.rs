@@ -11,7 +11,9 @@ const COLUMN_GAP: f32 = 16.0;
 
 /// Full speed, for the length of the bars.
 const FAN_MAX_RPM: f64 = 2500.0;
-const PUMP_MAX_RPM: f64 = 3200.0;
+/// As the board reports it, like other tools. Some pumps send three pulses where a
+/// fan sends one, so this can be three times the real speed.
+const PUMP_MAX_RPM: f64 = 9600.0;
 
 pub struct Fans<'a> {
     pub board: &'a BoardFans,

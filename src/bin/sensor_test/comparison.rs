@@ -44,7 +44,7 @@ pub fn rows() -> Vec<Row> {
         row("GPU clock", "MHz", |r| r.gpu.megahertz, One("NVIDIA", "GPU Clock", 1.0), 50.0),
         row("VRAM used", "GB", |r| r.gpu.memory_gib, One("NVIDIA", "GPU Memory Allocated", MIB), 0.2),
         row("CPU fan", "rpm", |r| r.cpu_fan, One("Nuvoton", "CPU", 1.0), 30.0),
-        row("Pump", "rpm", |r| r.pump, One("Nuvoton", "AIO Pump", 1.0 / 3.0), 60.0),
+        row("Pump", "rpm", |r| r.pump, One("Nuvoton", "AIO Pump", 1.0), 180.0),
         row("GPU fan", "rpm", |r| r.gpu.fan_rpm, One("NVIDIA", "GPU Fan1", 1.0), 30.0),
     ]
 }

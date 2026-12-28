@@ -44,7 +44,7 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
             installed: Some(32.0),
             tone: memory,
         },
-        fans: BoardFans { cpu: Some(604.0 + 1500.0 * busy), pump: Some(2909.0) },
+        fans: BoardFans { cpu: Some(604.0 + 1500.0 * busy), pump: Some(8727.0) },
         problem: None,
     }
 }

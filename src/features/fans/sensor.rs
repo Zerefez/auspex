@@ -1,6 +1,6 @@
 //! Reads fan speeds from the motherboard's sensor chip. It never sets a fan speed.
 
-use super::board::{index_of, pump_rpm, Header};
+use super::board::{index_of, Header};
 use super::counters::{ite_count, nuvoton_count, nuvoton_speed};
 use super::detect::{detect, Found, Layout};
 use super::BoardFans;
@@ -113,6 +113,6 @@ impl FanMonitor {
     pub fn read(&self) -> BoardFans {
         let speeds = self.chip.as_ref().map(FanChip::speeds).unwrap_or_default();
         let at = |index: Option<usize>| speeds.get(index?).copied().flatten();
-        BoardFans { cpu: at(self.cpu), pump: at(self.pump).map(pump_rpm) }
+        BoardFans { cpu: at(self.cpu), pump: at(self.pump) }
     }
 }
