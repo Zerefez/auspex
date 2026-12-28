@@ -80,6 +80,7 @@ pub fn run() {
         return;
     };
     update::tidy_up();
+    process::take_usual_priority();
     process::hear_of_shutdown_first();
     let window = create();
     let address = window as isize;

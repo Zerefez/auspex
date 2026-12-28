@@ -39,7 +39,8 @@ fn install() -> Result<PathBuf> {
     Ok(target)
 }
 
-/// No time limit, since Windows otherwise ends a task after three days.
+/// No time limit, since Windows otherwise ends a task after three days. The priority is the one
+/// for programs that the user works with. Without it, a task comes after everything else.
 fn task_plan(program: &Path) -> String {
     let variable = |name| std::env::var(name).unwrap_or_default();
     let user = escape(&format!(r"{}\{}", variable("USERDOMAIN"), variable("USERNAME")));
@@ -55,6 +56,7 @@ fn task_plan(program: &Path) -> String {
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>5</Priority>
   </Settings>
   <Actions Context="Author"><Exec><Command>{program}</Command></Exec></Actions>
 </Task>"#
