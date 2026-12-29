@@ -12,11 +12,30 @@ pub use install::{file_for, tidy_up};
 pub use updater::Updater;
 pub use version::Version;
 
+/// Installed this program, and has to update it too: it would not recognize a changed file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Manager {
+    Scoop,
+    Winget,
+}
+
+impl Manager {
+    /// What to type for a newer version.
+    pub fn command(self) -> &'static str {
+        match self {
+            Manager::Scoop => "scoop update auspex",
+            Manager::Winget => "winget upgrade auspex",
+        }
+    }
+}
+
 /// What is known about newer versions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Status {
     #[default]
     Unknown,
+    /// Newer versions come from elsewhere.
+    Managed(Manager),
     Checking,
     CheckFailed,
     Latest,

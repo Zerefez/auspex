@@ -57,7 +57,7 @@ impl Controller {
             held_top: None,
             starts_with_windows: false,
             driver_setup: None,
-            updater: Updater::default(),
+            updater: Updater::new(),
             programs,
             first_row: 0,
             wheel: 0,

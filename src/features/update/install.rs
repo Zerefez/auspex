@@ -3,7 +3,7 @@
 //! The download waits in Program Files, where only an administrator can change it
 //! between the check and its use.
 
-use super::Version;
+use super::{Manager, Version};
 use crate::platform::{download, hash, paths, Machine};
 use std::io::{Error, Result};
 use std::path::{Path, PathBuf};
@@ -27,6 +27,23 @@ pub fn latest() -> Result<Version> {
     let page = download::redirect(&format!("{RELEASES}/latest"))?;
     let tag = page.rsplit_once("/tag/v").map(|(_, version)| version.trim());
     tag.and_then(Version::parse).ok_or(Error::other("GitHub did not name a version."))
+}
+
+/// Who installed this program, if the user did not do it by hand.
+pub fn manager() -> Option<Manager> {
+    // Both start it through a link.
+    manager_of(&std::env::current_exe().and_then(std::fs::canonicalize).ok()?)
+}
+
+fn manager_of(program: &Path) -> Option<Manager> {
+    /// What Scoop leaves beside a program. The second name is from before version 0.6.
+    const OF_SCOOP: [&str; 2] = ["scoop-install.json", "install.json"];
+    let folder = program.parent()?;
+    if OF_SCOOP.iter().any(|name| folder.join(name).exists()) {
+        return Some(Manager::Scoop);
+    }
+    let path = program.to_string_lossy().to_lowercase();
+    [r"\winget\packages\", r"\winget\links\"].iter().any(|part| path.contains(part)).then_some(Manager::Winget)
 }
 
 /// Puts a version in place of this program. It runs from the next start.
@@ -114,6 +131,22 @@ mod tests {
         assert_eq!(checksum_of("other.exe", list), Some("cc33"));
         assert_eq!(checksum_of("test.exe", list), None);
         assert_eq!(checksum_of("auspex.exe", "Not Found"), None);
+    }
+
+    #[test]
+    fn knows_who_installed_a_program() {
+        let of = |path| manager_of(Path::new(path));
+        assert_eq!(of(r"C:\Users\me\Downloads\auspex.exe"), None);
+        assert_eq!(of(r"C:\Users\me\AppData\Local\Microsoft\WinGet\Links\auspex.exe"), Some(Manager::Winget));
+        assert_eq!(of(r"C:\Program Files\WinGet\Packages\Zerefez.Auspex_x\auspex.exe"), Some(Manager::Winget));
+
+        let folder = std::env::temp_dir().join(format!("auspex-manager-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let program = folder.join("auspex.exe");
+        assert_eq!(manager_of(&program), None);
+        std::fs::write(folder.join("scoop-install.json"), "{}").unwrap();
+        assert_eq!(manager_of(&program), Some(Manager::Scoop));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

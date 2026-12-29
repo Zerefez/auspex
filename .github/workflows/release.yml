@@ -54,6 +54,7 @@ jobs:
         working-directory: files
         run: |
           sha256sum *.exe > SHA256SUMS.txt
+          bash ../packaging/make.sh "${GITHUB_REF_NAME#v}" SHA256SUMS.txt packages
           cp ../LICENSE ../THIRD-PARTY-LICENSES.txt .
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Auspex $GITHUB_REF_NAME" \
-            *.exe SHA256SUMS.txt LICENSE THIRD-PARTY-LICENSES.txt
+            *.exe packages/auspex.json SHA256SUMS.txt LICENSE THIRD-PARTY-LICENSES.txt

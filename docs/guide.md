@@ -69,4 +69,4 @@ Good to know:
 - It looks for a new version on GitHub when you open Settings, at most once an hour, or when you click **Check**. It installs one only when you click **Update**. The download must match the checksum of that release.
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.
 - A failed reading shows as a dash, never as an old or made-up number.
-- **Start with Windows** runs a copy in Program Files, where only an administrator can change it. The **Update** button updates that copy too, always with the version for your kind of Windows. After building a version yourself, turn the option off and on again.
+- **Start with Windows** runs a copy in Program Files, where only an administrator can change it. The **Update** button updates that copy too, always with the version for your kind of Windows. A copy from Scoop or winget shows the command for a newer version instead, since these check their files. After building a version yourself, turn the option off and on again.

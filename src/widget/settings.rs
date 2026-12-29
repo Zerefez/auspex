@@ -53,22 +53,24 @@ fn about(snapshot: &Snapshot) -> f32 {
     TELEMETRY + group_height(reading_rows(snapshot).count())
 }
 
-/// The line below the version, and the button beside it.
-fn update_text(update: Status) -> (String, &'static str, Push) {
+/// The line below the version, and the button beside it if there is one.
+fn update_text(update: Status) -> (String, Option<(&'static str, Push)>) {
+    let check = Some(("Check", Push::Quiet));
     match update {
-        Status::Unknown => (String::new(), "Check", Push::Quiet),
-        Status::Checking => ("Looking for a newer version".into(), "Checking", Push::Busy),
-        Status::CheckFailed => ("Could not look for updates".into(), "Check", Push::Quiet),
-        Status::Latest => ("Up to date".into(), "Check", Push::Quiet),
-        Status::Ready(new) => (format!("Version {new} is ready"), "Update", Push::Main),
-        Status::Installing(new) => (format!("Getting version {new}"), "Updating", Push::Busy),
+        Status::Unknown => (String::new(), check),
+        Status::Managed(manager) => (format!("To update: {}", manager.command()), None),
+        Status::Checking => ("Looking for a newer version".into(), Some(("Checking", Push::Busy))),
+        Status::CheckFailed => ("Could not look for updates".into(), check),
+        Status::Latest => ("Up to date".into(), check),
+        Status::Ready(new) => (format!("Version {new} is ready"), Some(("Update", Push::Main))),
+        Status::Installing(new) => (format!("Getting version {new}"), Some(("Updating", Push::Busy))),
     }
 }
 
 fn update_button(update: Status) -> Option<Button> {
     match update {
         Status::Ready(_) => Some(Button::Update),
-        Status::Checking | Status::Installing(_) => None,
+        Status::Managed(_) | Status::Checking | Status::Installing(_) => None,
         Status::Unknown | Status::CheckFailed | Status::Latest => Some(Button::CheckForUpdates),
     }
 }
@@ -119,9 +121,11 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
 
     background(&mut c, about, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
     let (update_row, restart_row) = about_rows(snapshot);
-    let (line, name, push) = update_text(style.update);
+    let (line, button) = update_text(style.update);
     about_row(&mut c, update_row, &format!("Auspex {}", Version::current()), &line);
-    push_button(&mut c, RIGHT, update_row, name, push);
+    if let Some((name, push)) = button {
+        push_button(&mut c, RIGHT, update_row, name, push);
+    }
     about_row(&mut c, restart_row, "Restart", "Only reloads the app");
     push_button(&mut c, RIGHT, restart_row, "Restart", Push::Quiet);
     c.into_panel(style.side)
@@ -153,6 +157,7 @@ fn label(c: &mut Canvas, top: f32, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::features::update::Manager;
 
     #[test]
     fn every_row_answers_in_its_middle() {
@@ -191,6 +196,7 @@ mod tests {
         let (update_row, restart_row) = about_rows(&s);
         for (update, button) in [
             (Status::Unknown, Some(Button::CheckForUpdates)),
+            (Status::Managed(Manager::Scoop), None),
             (Status::Checking, None),
             (Status::CheckFailed, Some(Button::CheckForUpdates)),
             (Status::Latest, Some(Button::CheckForUpdates)),
@@ -198,7 +204,8 @@ mod tests {
             (Status::Installing(new), None),
         ] {
             assert_eq!(button_at(&s, update, RIGHT - 40.0, update_row), button);
-            assert_eq!(update_text(update).2 == Push::Busy, button.is_none());
+            let answers = update_text(update).1.is_some_and(|(_, push)| push != Push::Busy);
+            assert_eq!(answers, button.is_some());
             assert_eq!(button_at(&s, update, RIGHT - 40.0, restart_row), Some(Button::Restart));
         }
     }

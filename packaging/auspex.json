@@ -1,0 +1,31 @@
+{
+    "version": "@VERSION@",
+    "description": "A small system monitor that hides in the screen edge, and pauses or closes programs you don't need",
+    "homepage": "https://github.com/Zerefez/auspex",
+    "license": "MIT",
+    "notes": [
+        "Quit Auspex before you update or uninstall it.",
+        "Before you uninstall it, also click Undo for the programs you closed, and turn off Start with Windows."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "@ADDRESS@/auspex.exe",
+            "hash": "@X64@"
+        },
+        "32bit": {
+            "url": "@ADDRESS@/auspex-x86.exe#/auspex.exe",
+            "hash": "@X86@"
+        },
+        "arm64": {
+            "url": "@ADDRESS@/auspex-arm64.exe#/auspex.exe",
+            "hash": "@ARM64@"
+        }
+    },
+    "bin": "auspex.exe",
+    "shortcuts": [
+        [
+            "auspex.exe",
+            "Auspex"
+        ]
+    ]
+}

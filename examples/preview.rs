@@ -7,7 +7,7 @@ use auspex::features::fans::BoardFans;
 use auspex::features::gpu::GpuReading;
 use auspex::features::memory::MemoryReading;
 use auspex::features::programs::{List, Row, Status as Doing, Use, Wish};
-use auspex::features::update::{Status, Version};
+use auspex::features::update::{Manager, Status, Version};
 use auspex::widget::{render, scroll, Problem, Reading, Shown, Snapshot, Style, View};
 
 fn history(now: f64) -> Vec<Sample> {
@@ -168,7 +168,7 @@ fn main() {
                                 "warm" => Status::Ready(Version(0, 3, 0)),
                                 "hot" => Status::Installing(Version(0, 3, 0)),
                                 "missing" => Status::CheckFailed,
-                                _ => Status::Unknown,
+                                _ => Status::Managed(Manager::Winget),
                             },
                             first_row,
                         };

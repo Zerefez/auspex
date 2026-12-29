@@ -18,6 +18,14 @@ See the temperatures, load, fans, RAM and power of your PC, and pause or close p
 
 Pausing programs needs Windows 11.
 
+**With [Scoop](https://scoop.sh)**, which picks the right file by itself:
+
+```
+scoop install https://github.com/Zerefez/auspex/releases/latest/download/auspex.json
+```
+
+For a newer version, quit Auspex and run `scoop update auspex`.
+
 ## How to use it
 
 ![Hidden, with the mouse on it, and open](docs/steps.png)
@@ -44,7 +52,7 @@ Windows, security, drivers and cheat protection are left alone. Don't pause an o
 
 1. In **Programs**, click **Undo** for every program you closed, so it can start with Windows again.
 2. In **Settings**, turn off **Start with Windows**. Then right-click Auspex and quit it.
-3. Delete the file you downloaded, and the folders `C:\Program Files\auspex` and `%LOCALAPPDATA%\auspex`.
+3. Delete the file you downloaded, or run `scoop uninstall auspex`. Then delete the folders `C:\Program Files\auspex` and `%LOCALAPPDATA%\auspex`.
 4. Remove **PawnIO** under **Installed apps** in Windows, unless another tool uses it, such as Fan Control.
 
 ## Good to know

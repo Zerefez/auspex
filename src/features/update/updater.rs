@@ -14,6 +14,10 @@ pub struct Updater {
 }
 
 impl Updater {
+    pub fn new() -> Self {
+        Updater { status: install::manager().map_or(Status::Unknown, Status::Managed), ..Default::default() }
+    }
+
     pub fn status(&self) -> Status {
         self.status
     }
@@ -21,7 +25,7 @@ impl Updater {
     /// Looks for a newer version if that was a while ago. Calls `on_done` at the end.
     pub fn check_now_and_then(&mut self, on_done: impl FnOnce() + Send + 'static) {
         let is_recent = self.checked.is_some_and(|at| at.elapsed() < BETWEEN_CHECKS);
-        if !is_recent && !matches!(self.status, Status::Ready(_)) {
+        if !is_recent && !matches!(self.status, Status::Ready(_) | Status::Managed(_)) {
             self.check(on_done);
         }
     }

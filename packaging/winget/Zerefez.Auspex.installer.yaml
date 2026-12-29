@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: Zerefez.Auspex
+PackageVersion: @VERSION@
+InstallerType: portable
+Commands:
+- auspex
+Installers:
+- Architecture: x64
+  InstallerUrl: @ADDRESS@/auspex.exe
+  InstallerSha256: @X64@
+- Architecture: x86
+  InstallerUrl: @ADDRESS@/auspex-x86.exe
+  InstallerSha256: @X86@
+- Architecture: arm64
+  InstallerUrl: @ADDRESS@/auspex-arm64.exe
+  InstallerSha256: @ARM64@
+ManifestType: installer
+ManifestVersion: 1.10.0
