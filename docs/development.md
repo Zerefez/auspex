@@ -33,10 +33,11 @@ packaging/make.sh 0.4.0 SHA256SUMS.txt packages
 winget validate packages/winget
 ```
 
-The same folder then has the package for Chocolatey. It needs version 0.5.1 or later, since earlier ones don't know Chocolatey. Build it on a PC with Chocolatey, and send `auspex.<version>.nupkg` in at [community.chocolatey.org](https://community.chocolatey.org/packages/upload):
+The same folder then has the package for Chocolatey. It needs version 0.5.1 or later, since earlier ones don't know Chocolatey. Build it on a PC with Chocolatey, and send it in with the API key from your account at [community.chocolatey.org](https://community.chocolatey.org/account):
 
 ```
 choco pack packages/chocolatey/auspex.nuspec
+choco push auspex.0.5.1.nupkg --source https://push.chocolatey.org/ --api-key <key>
 ```
 
 **See the downloads:** the readme shows how often `auspex.exe` was downloaded, over all versions. Updates count too. For each file of each version:
