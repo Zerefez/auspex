@@ -1,14 +1,14 @@
 use super::controller::Controller;
 use super::sampler::Sampler;
 use super::state::Action;
+use super::{files, uninstall};
 use crate::features::cpu;
 use crate::features::programs::Programs;
 use crate::features::tray::{self, Choice, TrayIcon};
 use crate::features::update;
-use crate::platform::{paths, process, screen, wide, Machine};
+use crate::platform::{process, screen, wide, Machine};
 use crate::widget::View;
 use std::cell::RefCell;
-use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::System::DataExchange::WM_DDE_INITIATE;
@@ -18,7 +18,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-const NAME: &str = "auspex";
+pub const NAME: &str = "auspex";
 
 const READING: u32 = WM_APP + 1;
 const TRAY: u32 = WM_APP + 2;
@@ -27,6 +27,7 @@ pub const DRIVER_DONE: u32 = WM_APP + 4;
 pub const RESTART: u32 = WM_APP + 5;
 pub const UPDATE_DONE: u32 = WM_APP + 6;
 const PROGRAMS: u32 = WM_APP + 7;
+pub const UNINSTALL: u32 = WM_APP + 8;
 
 /// What Windows and some programs tell everyone, one after the other. Each has to answer.
 const TOLD_TO_ALL: [u32; 10] = [
@@ -45,6 +46,7 @@ const TOLD_TO_ALL: [u32; 10] = [
 
 const SETTING_FAILED: &str = "Could not change this setting.";
 const RESTART_FAILED: &str = "Could not start Auspex again.";
+const UNINSTALL_FAILED: &str = "Could not uninstall Auspex completely.";
 const DRIVER_FAILED: &str = "Could not finish installing PawnIO. You can also get it from https://pawnio.eu.";
 
 const UPDATE_FAILED: &str = "Could not update Auspex.";
@@ -60,7 +62,14 @@ struct App {
     tray: TrayIcon,
     mouse_inside: bool,
     taskbar_created: u32,
-    restarting: bool,
+    /// What to do once the window has closed.
+    next: Option<Next>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Next {
+    Restart,
+    Uninstall,
 }
 
 thread_local! {
@@ -91,6 +100,9 @@ fn suits_windows() -> bool {
 
 /// Runs the widget until it is closed. A second copy opens the first one instead.
 pub fn run() {
+    if uninstall::is_asked_for() {
+        return remove();
+    }
     if !suits_windows() {
         return;
     }
@@ -109,13 +121,13 @@ pub fn run() {
         }
     };
     let sampler = Sampler::start(tell_window(READING));
-    let programs = Programs::start(programs_file(), tell_window(PROGRAMS));
+    let programs = Programs::start(files::programs(), tell_window(PROGRAMS));
     let app = App {
         controller: Controller::new(window, sampler, programs),
         tray: TrayIcon::new(window, TRAY, "Auspex"),
         mouse_inside: false,
         taskbar_created: listen_to_others(window),
-        restarting: false,
+        next: None,
     };
     APP.with(|slot| *slot.borrow_mut() = Some(app));
 
@@ -126,17 +138,45 @@ pub fn run() {
         unsafe { DispatchMessageW(&message) };
     }
     let app = APP.with(|slot| slot.borrow_mut().take());
-    if app.is_some_and(|app| app.restarting) {
-        // The next copy closes at once if the name is still taken.
-        drop(only_copy);
-        report(null_mut(), RESTART_FAILED, Some(process::start_again()));
+    match app.and_then(|app| app.next) {
+        Some(Next::Restart) => {
+            // The next copy closes at once if the name is still taken.
+            drop(only_copy);
+            report(null_mut(), RESTART_FAILED, Some(process::start_again(&[])));
+        }
+        // That one waits until this has ended.
+        Some(Next::Uninstall) => {
+            report(null_mut(), UNINSTALL_FAILED, Some(process::start_again(&[uninstall::ARGUMENT])));
+        }
+        None => {}
     }
 }
 
-/// What the user picked for each program. Auspex acts on it as an administrator, so nobody
-/// else may change it.
-fn programs_file() -> Option<PathBuf> {
-    Some(paths::own_folder()?.join(format!("programs-{}.txt", paths::user()?)))
+/// Whoever started this learns from the exit code whether it worked.
+fn remove() {
+    let result = uninstall::run(|text| {
+        let style = MB_ICONINFORMATION | MB_SETFOREGROUND;
+        unsafe { MessageBoxW(null_mut(), wide(text).as_ptr(), wide("Auspex").as_ptr(), style) };
+    });
+    let failed = result.is_err();
+    report(null_mut(), UNINSTALL_FAILED, Some(result));
+    if failed {
+        std::process::exit(1);
+    }
+}
+
+/// The button is easy to hit by mistake, so "No" is the usual answer.
+fn wants_to_uninstall(window: HWND) -> bool {
+    let question = "Uninstall Auspex?\n\n\
+                    This also removes its settings. Programs that you closed will start with Windows again.";
+    let style = MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND;
+    unsafe { MessageBoxW(window, wide(question).as_ptr(), wide("Auspex").as_ptr(), style) == IDYES }
+}
+
+/// Ends the widget. What comes next has to wait until then.
+fn end(window: HWND, next: Next) {
+    with_app(|app| app.next = Some(next));
+    unsafe { DestroyWindow(window) };
 }
 
 /// The first start on a PC without PawnIO. Installing a driver needs a clear yes.
@@ -212,8 +252,13 @@ unsafe extern "system" fn handle(window: HWND, message: u32, w: WPARAM, l: LPARA
             return 0;
         }
         RESTART => {
-            with_app(|app| app.restarting = true);
-            DestroyWindow(window);
+            end(window, Next::Restart);
+            return 0;
+        }
+        UNINSTALL => {
+            if wants_to_uninstall(window) {
+                end(window, Next::Uninstall);
+            }
             return 0;
         }
         DRIVER_DONE => {

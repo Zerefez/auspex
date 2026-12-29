@@ -56,6 +56,8 @@ pub enum Button {
     Update,
     /// Only reloads the program.
     Restart,
+    /// Asks first, then removes the program and all that it changed.
+    Uninstall,
     /// Opens the page with the programs. The numbers below are places in that list.
     Programs,
     Wish(usize, Wish),

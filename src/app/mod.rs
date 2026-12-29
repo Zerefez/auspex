@@ -2,6 +2,8 @@
 
 #[cfg(windows)]
 mod controller;
+#[cfg(windows)]
+mod files;
 mod placement;
 mod press;
 #[cfg(windows)]
@@ -12,6 +14,8 @@ mod stage;
 mod state;
 #[cfg(windows)]
 mod surface;
+#[cfg(windows)]
+mod uninstall;
 #[cfg(windows)]
 mod window;
 

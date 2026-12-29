@@ -59,14 +59,13 @@ Windows, security, drivers and cheat protection are left alone. Don't pause an o
 
 ## Uninstall
 
-1. In **Programs**, click **Undo** for every program you closed, so it can start with Windows again.
-2. In **Settings**, turn off **Start with Windows**. Then right-click Auspex and quit it.
-3. Delete the file you downloaded, or run `scoop uninstall auspex`. Then delete the folders `C:\Program Files\auspex` and `%LOCALAPPDATA%\auspex`.
-4. Remove **PawnIO** under **Installed apps** in Windows, unless another tool uses it, such as Fan Control.
+Open **Settings** and click **Uninstall**. With Scoop, run `scoop uninstall auspex` instead.
+
+Both also remove the settings, and let the programs you closed start with Windows again. The driver PawnIO stays, since other tools such as Fan Control may use it. You can remove it in Windows, under **Installed apps**.
 
 ## Good to know
 
-- **Settings** has the theme, the size, which numbers to show, starting with Windows, and updates.
+- **Settings** has the theme, the size, which numbers to show, starting with Windows, updates, and uninstalling.
 - Auspex only reads your hardware. It never changes clocks, voltages or fan speeds.
 - No account, no ads, no tracking.
 - Releases aren't signed yet. The [code signing policy](docs/code-signing-policy.md) says how to check where a file comes from, who approves a release, and when Auspex goes online.

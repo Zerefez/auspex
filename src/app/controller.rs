@@ -1,17 +1,18 @@
+use super::files;
 use super::placement::Spot;
 use super::press::Press;
 use super::sampler::{Sampler, Wanted};
 use super::settings::Settings;
 use super::stage::Stage;
 use super::state::{Action, State};
-use super::window::{DRIVER_DONE, RESTART, UPDATE_DONE};
+use super::window::{DRIVER_DONE, RESTART, UNINSTALL, UPDATE_DONE};
 use crate::design_system::tokens::size;
 use crate::design_system::{Side, Zoom};
 use crate::features::programs::{Command, Programs};
 use crate::features::tray::{Checked, Choice};
-use crate::features::update::Updater;
+use crate::features::update::{Status, Updater};
 use crate::features::{driver, startup};
-use crate::platform::{paths, process, screen};
+use crate::platform::{process, screen};
 use crate::widget::{self, button_at, Button, Reading, Snapshot, Style, View};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
@@ -44,7 +45,7 @@ pub struct Controller {
 
 impl Controller {
     pub fn new(window: HWND, sampler: Sampler, programs: Programs) -> Self {
-        let settings_file = paths::local_app_data().unwrap_or_default().join("auspex").join("settings.txt");
+        let settings_file = files::settings();
         let controller = Controller {
             window,
             stage: Stage::new(window),
@@ -239,6 +240,13 @@ impl Controller {
             }
             Some(Button::Restart) => {
                 self.restart();
+                return Ok(());
+            }
+            Some(Button::Uninstall) => {
+                // Not in the middle of installing something.
+                if self.driver_setup.is_none() && !matches!(self.updater.status(), Status::Installing(_)) {
+                    unsafe { PostMessageW(self.window, UNINSTALL, 0, 0) };
+                }
                 return Ok(());
             }
             Some(Button::CheckForUpdates) => {

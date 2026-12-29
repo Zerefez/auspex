@@ -311,8 +311,7 @@ impl<F: Fn()> Worker<F> {
     /// Switches on again whatever was switched off for this program.
     fn start_with_windows(&mut self, key: &str) -> Option<Closed> {
         let closed = self.book.forget(key)?;
-        // One that is gone was removed with its program, or by the user.
-        closed.switched_off.iter().for_each(|entry| drop(entry.switch_on()));
+        closed.start_with_windows();
         Some(closed)
     }
 

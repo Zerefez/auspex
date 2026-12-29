@@ -36,6 +36,13 @@ pub use scan::Scanner;
 #[cfg(windows)]
 pub use worker::{Command, Programs};
 
+/// Lets all programs that the user closed start with Windows again, as they did before. `file`
+/// is where the user's choices are.
+#[cfg(windows)]
+pub fn start_all_with_windows(file: Option<std::path::PathBuf>) {
+    book::Book::open(file).closed.iter().for_each(book::Closed::start_with_windows);
+}
+
 /// One process, as a part of a program.
 #[cfg(windows)]
 #[derive(Clone, Debug, Default)]

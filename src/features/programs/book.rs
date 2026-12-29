@@ -24,6 +24,14 @@ pub struct Closed {
     pub switched_off: Vec<Entry>,
 }
 
+impl Closed {
+    /// Switches on again whatever was switched off for it.
+    pub fn start_with_windows(&self) {
+        // One that is gone was removed with its program, or by the user.
+        self.switched_off.iter().for_each(|entry| drop(entry.switch_on()));
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Book {
     file: Option<PathBuf>,

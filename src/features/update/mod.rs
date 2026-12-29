@@ -7,7 +7,7 @@ mod updater;
 mod version;
 
 #[cfg(windows)]
-pub use install::{file_for, tidy_up};
+pub use install::{file_for, manager, tidy_up};
 #[cfg(windows)]
 pub use updater::Updater;
 pub use version::Version;
@@ -25,6 +25,14 @@ impl Manager {
         match self {
             Manager::Scoop => "scoop update auspex",
             Manager::Winget => "winget upgrade auspex",
+        }
+    }
+
+    /// What to type to remove the program.
+    pub fn uninstall(self) -> &'static str {
+        match self {
+            Manager::Scoop => "scoop uninstall auspex",
+            Manager::Winget => "winget uninstall auspex",
         }
     }
 }

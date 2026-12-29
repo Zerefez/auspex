@@ -26,7 +26,7 @@ PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Auspex d
 | Click | Open the full panel |
 | Click the pin | Keep the panel open |
 | Click the RAM, or right-click and pick Programs | See what each program costs, and pause or close it |
-| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme and a small, medium or large size, pick which readings to show, see the version, update, restart |
+| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme and a small, medium or large size, pick which readings to show, see the version, update, restart, uninstall |
 | Drag up or down | Move the widget along the edge |
 | Right-click the widget or its icon by the clock | Open programs or settings, change edge, start with Windows, restart, quit |
 
@@ -72,3 +72,4 @@ Good to know:
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.
 - A failed reading shows as a dash, never as an old or made-up number.
 - **Start with Windows** runs a copy in Program Files, where only an administrator can change it. The **Update** button updates that copy too, always with the version for your kind of Windows. A copy from Scoop or winget shows the command for a newer version instead, since these check their files. After building a version yourself, turn the option off and on again.
+- **Uninstall** removes this copy, the task that starts it, the settings, what you picked for programs, and the program itself. It switches on again whatever starts the programs you closed, but doesn't open them. `scoop uninstall auspex` does the same through `auspex.exe --uninstall`, and both ask for administrator rights. What another user of the PC picked stays, and so does PawnIO. For a copy from winget, run `winget uninstall auspex` afterwards.

@@ -24,7 +24,7 @@ Tags:
 - system-monitor
 ReleaseNotesUrl: https://github.com/Zerefez/auspex/releases/tag/v@VERSION@
 InstallationNotes: >-
-  Type auspex in a new terminal to start it. Quit it before you upgrade or uninstall it. Before you uninstall it, also
-  click Undo for the programs you closed, and turn off Start with Windows.
+  Type auspex in a new terminal to start it. Quit it before you upgrade it. Before you uninstall it, click Uninstall in
+  its settings, which takes back what it changed.
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0

@@ -21,8 +21,8 @@ pub fn trim_memory_of(process: &Handle) {
 
 /// Starts this program once more, from the same path. If the file there has been replaced
 /// since, that is the new version.
-pub fn start_again() -> std::io::Result<()> {
-    std::process::Command::new(std::env::current_exe()?).spawn().map(drop)
+pub fn start_again(arguments: &[&str]) -> std::io::Result<()> {
+    std::process::Command::new(std::env::current_exe()?).args(arguments).spawn().map(drop)
 }
 
 /// Opens a file, or something in a place that only Windows knows ("shell:..."), the way a

@@ -8,9 +8,9 @@ use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::DataExchange::GetClipboardOwner;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowW, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
-    GetWindowTextLengthW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible,
+    GetWindowTextLengthW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, PostMessageW,
     SendMessageTimeoutW, SendNotifyMessageW, WindowFromPoint, ENDSESSION_CLOSEAPP, GA_ROOT, GWL_EXSTYLE,
-    SMTO_ABORTIFHUNG, WM_ENDSESSION, WM_QUERYENDSESSION, WS_EX_TOOLWINDOW,
+    SMTO_ABORTIFHUNG, WM_CLOSE, WM_ENDSESSION, WM_QUERYENDSESSION, WS_EX_TOOLWINDOW,
 };
 
 /// For the messages about ending: only this program ends, not the whole PC.
@@ -53,6 +53,15 @@ pub fn at((x, y): (i32, i32)) -> Option<Window> {
 pub fn taskbar() -> Option<Window> {
     let window = unsafe { FindWindowW(wide("Shell_TrayWnd").as_ptr(), null()) };
     (!window.is_null()).then_some(Window(window))
+}
+
+/// Asks a window to close, by the name that its program gave this kind of window. Does not
+/// wait for it.
+pub fn close(kind: &str) {
+    let window = unsafe { FindWindowW(wide(kind).as_ptr(), null()) };
+    if !window.is_null() {
+        unsafe { PostMessageW(window, WM_CLOSE, 0, 0) };
+    }
 }
 
 /// The number of the process whose text or picture was copied last.

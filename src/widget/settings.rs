@@ -6,7 +6,7 @@ use crate::design_system::components::{
 };
 use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Theme, Tone, Zoom};
-use crate::features::update::{Status, Version};
+use crate::features::update::{Manager, Status, Version};
 use tiny_skia::Pixmap;
 
 const RIGHT: f32 = size::PANEL_WIDTH - size::MARGIN;
@@ -16,7 +16,7 @@ const GROUP_TITLE: f32 = 42.0;
 const GROUP_END: f32 = 8.0;
 const ABOUT_ROW: f32 = 52.0;
 const ABOUT_EDGE: f32 = 8.0;
-const ABOUT_HEIGHT: f32 = 2.0 * (ABOUT_ROW + ABOUT_EDGE);
+const ABOUT_HEIGHT: f32 = 3.0 * ABOUT_ROW + 2.0 * ABOUT_EDGE;
 
 const fn group_height(rows: usize) -> f32 {
     GROUP_TITLE + rows as f32 * ROW + GROUP_END
@@ -75,10 +75,24 @@ fn update_button(update: Status) -> Option<Button> {
     }
 }
 
-/// The middle of the row with the version, and of the one below it.
-fn about_rows(snapshot: &Snapshot) -> (f32, f32) {
+/// The same for removing the program. Scoop has to do that itself.
+fn uninstall_text(update: Status) -> (String, Option<(&'static str, Push)>) {
+    match update {
+        Status::Managed(manager @ Manager::Scoop) => (format!("To remove: {}", manager.uninstall()), None),
+        Status::Installing(_) => ("Removes it from this PC".into(), Some(("Uninstall", Push::Busy))),
+        _ => ("Removes it from this PC".into(), Some(("Uninstall", Push::Quiet))),
+    }
+}
+
+fn uninstall_button(update: Status) -> Option<Button> {
+    let is_usable = uninstall_text(update).1.is_some_and(|(_, push)| push != Push::Busy);
+    is_usable.then_some(Button::Uninstall)
+}
+
+/// The middle of the row with the version, and of those below it.
+fn about_rows(snapshot: &Snapshot) -> [f32; 3] {
     let first = about(snapshot) + ABOUT_EDGE + ABOUT_ROW / 2.0;
-    (first, first + ABOUT_ROW)
+    [first, first + ABOUT_ROW, first + 2.0 * ABOUT_ROW]
 }
 
 pub fn button_at(snapshot: &Snapshot, update: Status, x: f32, y: f32) -> Option<Button> {
@@ -92,12 +106,15 @@ pub fn button_at(snapshot: &Snapshot, update: Status, x: f32, y: f32) -> Option<
     if in_row(ZOOM_ROW) {
         return choice_at(&Zoom::ALL, x).map(Button::Zoom);
     }
-    let (update_row, restart_row) = about_rows(snapshot);
+    let [update_row, restart_row, uninstall_row] = about_rows(snapshot);
     if on_push_button(RIGHT, update_row, x, y) {
         return update_button(update);
     }
     if on_push_button(RIGHT, restart_row, x, y) {
         return Some(Button::Restart);
+    }
+    if on_push_button(RIGHT, uninstall_row, x, y) {
+        return uninstall_button(update);
     }
     reading_rows(snapshot).find(|(_, top)| in_row(*top)).map(|(reading, _)| Button::Reading(reading))
 }
@@ -120,7 +137,7 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
     }
 
     background(&mut c, about, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
-    let (update_row, restart_row) = about_rows(snapshot);
+    let [update_row, restart_row, uninstall_row] = about_rows(snapshot);
     let (line, button) = update_text(style.update);
     about_row(&mut c, update_row, &format!("Auspex {}", Version::current()), &line);
     if let Some((name, push)) = button {
@@ -128,6 +145,11 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
     }
     about_row(&mut c, restart_row, "Restart", "Only reloads the app");
     push_button(&mut c, RIGHT, restart_row, "Restart", Push::Quiet);
+    let (line, button) = uninstall_text(style.update);
+    about_row(&mut c, uninstall_row, "Uninstall", &line);
+    if let Some((name, push)) = button {
+        push_button(&mut c, RIGHT, uninstall_row, name, push);
+    }
     c.into_panel(style.side)
 }
 
@@ -157,8 +179,6 @@ fn label(c: &mut Canvas, top: f32, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::update::Manager;
-
     #[test]
     fn every_row_answers_in_its_middle() {
         for has_built_in_gpu in [false, true] {
@@ -186,17 +206,18 @@ mod tests {
         assert_eq!(button_at(&s, Status::Latest, choices_left(3) - 1.0, ZOOM_ROW + 20.0), None);
         assert_eq!(button_at(&s, Status::Latest, RIGHT + 1.0, ZOOM_ROW + 20.0), None);
         assert_eq!(button_at(&s, Status::Latest, 300.0, TELEMETRY + 20.0), None);
-        assert_eq!(button_at(&s, Status::Latest, 100.0, about_rows(&s).1), None);
+        assert_eq!(button_at(&s, Status::Latest, 100.0, about_rows(&s)[1]), None);
     }
 
     #[test]
-    fn updating_and_restarting_are_apart() {
+    fn updating_restarting_and_uninstalling_are_apart() {
         let s = Snapshot::default();
         let new = Version(9999, 0, 0);
-        let (update_row, restart_row) = about_rows(&s);
+        let [update_row, restart_row, uninstall_row] = about_rows(&s);
         for (update, button) in [
             (Status::Unknown, Some(Button::CheckForUpdates)),
             (Status::Managed(Manager::Scoop), None),
+            (Status::Managed(Manager::Winget), None),
             (Status::Checking, None),
             (Status::CheckFailed, Some(Button::CheckForUpdates)),
             (Status::Latest, Some(Button::CheckForUpdates)),
@@ -207,6 +228,8 @@ mod tests {
             let answers = update_text(update).1.is_some_and(|(_, push)| push != Push::Busy);
             assert_eq!(answers, button.is_some());
             assert_eq!(button_at(&s, update, RIGHT - 40.0, restart_row), Some(Button::Restart));
+            let is_free = !matches!(update, Status::Managed(Manager::Scoop) | Status::Installing(_));
+            assert_eq!(button_at(&s, update, RIGHT - 40.0, uninstall_row), is_free.then_some(Button::Uninstall));
         }
     }
 
