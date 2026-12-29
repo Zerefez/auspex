@@ -152,13 +152,17 @@ impl Canvas {
         }
     }
 
-    /// Turns the picture into a panel that grows out of the screen edge like a notch: round
-    /// corners towards the desktop, and curves above and below that run into the edge. They
-    /// make the picture `size::FLARE` taller at either end. A hairline keeps the shape
-    /// visible on a dark wallpaper.
+    /// A notch in the size for panels.
     pub fn into_panel(self, side: Side) -> Pixmap {
+        self.into_notch(side, size::RADIUS, size::FLARE)
+    }
+
+    /// Lets the picture grow out of the screen edge like a notch: round corners towards the
+    /// desktop, and curves above and below that run into the edge. They make the picture
+    /// `flare` taller at either end. A hairline keeps the shape visible on a dark wallpaper.
+    pub fn into_notch(self, side: Side, radius: f32, flare: f32) -> Pixmap {
         let (width, body) = (self.pixels.width(), self.pixels.height());
-        let whole = ((self.height + 2.0 * size::FLARE) * self.scale).round() as u32;
+        let whole = ((self.height + 2.0 * flare) * self.scale).round() as u32;
         let above = whole.saturating_sub(body) / 2;
         let height = whole.max(body);
         let mut panel = Pixmap::new(width, height).expect("the size is never zero");
@@ -174,7 +178,7 @@ impl Canvas {
 
         let edges = |inset: f32| {
             let design = |pixels: u32| pixels as f32 / self.scale;
-            notch(side, design(width), [design(above), design(above + body), design(height)], inset)
+            notch(side, design(width), [design(above), design(above + body), design(height)], radius, inset)
         };
         if let (Some(mut mask), Some(shape)) = (Mask::new(width, height), edges(0.0)) {
             mask.fill_path(&shape, FillRule::Winding, true, self.to_screen());
@@ -206,11 +210,11 @@ fn cut_out(picture: &mut Pixmap, mask: &Mask) {
 /// circular arc.
 const K: f32 = 0.447_715;
 
-/// The edge of a panel, from the screen edge around and back, `inset` further inside. The
+/// The edge of a notch, from the screen edge around and back, `inset` further inside. The
 /// body lies between `top` and `bottom`, and the curves reach from 0 to `end`.
-fn notch(side: Side, width: f32, [top, bottom, end]: [f32; 3], inset: f32) -> Option<Path> {
+fn notch(side: Side, width: f32, [top, bottom, end]: [f32; 3], radius: f32, inset: f32) -> Option<Path> {
     let x = |x: f32| if side == Side::Right { x } else { width - x };
-    let (left, right, r) = (inset, width + inset, size::RADIUS - inset);
+    let (left, right, r) = (inset, width + inset, radius - inset);
     let (above, below) = (top + inset, end - bottom + inset);
     let (top, bottom) = (top + inset, bottom - inset);
     let mut p = PathBuilder::new();

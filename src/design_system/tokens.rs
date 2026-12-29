@@ -117,10 +117,10 @@ impl Zoom {
 }
 
 pub mod size {
-    pub const STRIP_WIDTH: f32 = 3.0;
-    pub const STRIP_WIDTH_HOT: f32 = 5.0;
-    pub const STRIP_BAR: f32 = 18.0;
-    pub const STRIP_GAP: f32 = 2.0;
+    pub const STRIP_WIDTH: f32 = 7.0;
+    pub const STRIP_CELL: f32 = 16.0;
+    pub const STRIP_RADIUS: f32 = 4.0;
+    pub const STRIP_FLARE: f32 = 3.0;
     pub const RAIL_WIDTH: f32 = 88.0;
     pub const RAIL_CELL: f32 = 84.0;
     pub const RAIL_MARGIN: f32 = 14.0;

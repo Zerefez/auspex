@@ -185,7 +185,7 @@ impl Controller {
             self.draw();
             self.stage.show(self.spot());
         } else if self.state.view == View::Hidden {
-            self.stage.slide(self.spot(), before, 1);
+            self.stage.slide(self.spot(), before, (size::STRIP_WIDTH * self.stage.scale()).round() as i32);
             self.held_top = None;
             self.draw();
             self.stage.show(self.spot());

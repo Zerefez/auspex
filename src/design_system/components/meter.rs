@@ -16,6 +16,18 @@ pub fn meter(c: &mut Canvas, x: f32, y: f32, width: f32, fill: f32, track: Color
     }
 }
 
+/// A `meter` that fills from the bottom. It is so short that any load shows as a dot at least,
+/// and so thin that its sides have to lie on whole pixels.
+pub fn meter_up(c: &mut Canvas, x: f32, y: f32, height: f32, fill: f32, track: Color, mark: Color) {
+    let (left, top, bottom) = (c.snap(x), c.snap(y), c.snap(y + height));
+    let width = c.snap(x + size::METER) - left;
+    c.round_rect(left, top, width, bottom - top, width / 2.0, track);
+    if fill > 0.0 {
+        let filled = ((bottom - top) * fill).max(width);
+        c.round_rect(left, bottom - filled, width, filled, width / 2.0, mark);
+    }
+}
+
 /// A row of ticks; the last filled one carries the mark colour.
 pub fn ticks(c: &mut Canvas, x: f32, y: f32, width: f32, fill: f32, p: &Palette) {
     const STEP: f32 = 9.5;

@@ -77,7 +77,7 @@ impl Snapshot {
         }
     }
 
-    /// From top to bottom in the peek rail. The strip shows the first few.
+    /// From top to bottom in the peek rail and the strip.
     pub fn cells(&self, shown: Shown) -> Vec<Cell> {
         use Reading::*;
         const ORDER: [Reading; 6] = [Cpu, Gpu, Memory, Power, Fans, BuiltInGpu];
