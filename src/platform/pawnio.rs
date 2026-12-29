@@ -1,4 +1,4 @@
-use super::{wide, Handle};
+use super::{wide, Handle, Machine};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
@@ -11,6 +11,12 @@ const CALL_FUNCTION: u32 = 0x841;
 pub struct PawnIo(Handle);
 
 impl PawnIo {
+    /// Whether it could bring sensors to this PC. It has no 32-bit version, and its sensor
+    /// modules refuse to work on ARM.
+    pub fn is_possible() -> bool {
+        Machine::OF_PROGRAM == Machine::X64 && Machine::of_windows() == Machine::X64
+    }
+
     /// Whether the driver is there, even if this program may not use it.
     pub fn is_installed() -> bool {
         !matches!(open_device(), Err(ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND))

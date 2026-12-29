@@ -9,6 +9,7 @@ pub mod hash;
 pub mod input;
 mod library;
 pub mod link;
+mod machine;
 pub mod paths;
 pub mod pause;
 mod pawnio;
@@ -24,6 +25,7 @@ pub mod windows;
 pub use bus_lock::BusLock;
 pub use handle::Handle;
 pub use library::Library;
+pub use machine::Machine;
 pub use pawnio::PawnIo;
 
 /// Text the way Windows wants it: UTF-16 with a zero at the end.

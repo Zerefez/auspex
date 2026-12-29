@@ -9,7 +9,7 @@ use std::ptr::null_mut;
 use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapAlloc};
 
 type Context = *mut c_void;
-type Allocate = extern "C" fn(i32) -> *mut c_void;
+type Allocate = extern "system" fn(i32) -> *mut c_void;
 type Create = extern "C" fn(Allocate, i32, *mut Context) -> i32;
 type Destroy = extern "C" fn(Context) -> i32;
 type Count = extern "C" fn(Context, *mut i32) -> i32;
@@ -68,7 +68,7 @@ pub struct AmdDriver {
 // SAFETY: the context belongs to this value, which only one thread uses at a time.
 unsafe impl Send for AmdDriver {}
 
-extern "C" fn allocate(size: i32) -> *mut c_void {
+extern "system" fn allocate(size: i32) -> *mut c_void {
     unsafe { HeapAlloc(GetProcessHeap(), 0, size.max(0) as usize) }
 }
 

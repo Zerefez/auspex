@@ -6,11 +6,17 @@ See the temperatures, load, fans, RAM and power of your PC, and pause or close p
 
 ## Install
 
-1. Download `auspex.exe` from the [latest release](https://github.com/Zerefez/auspex/releases/latest) and open it.
+1. Download Auspex from the [latest release](https://github.com/Zerefez/auspex/releases/latest) and open it. Most PCs need `auspex.exe`.
 2. Windows may warn you, because the program isn't signed. If you trust it, pick **More info**, then **Run anyway**.
 3. Say yes to administrator rights and to PawnIO, a free driver. Windows has no other way to read CPU temperature and fans.
 
-It needs 64-bit Windows. Pausing programs needs Windows 11.
+| Your Windows | File | What works |
+|---|---|---|
+| 64-bit, Intel or AMD | `auspex.exe` | Everything |
+| ARM, such as Snapdragon | `auspex-arm64.exe` | No CPU temperature, power or clock, and no CPU fan or pump |
+| 32-bit | `auspex-x86.exe` | The same as on ARM |
+
+Pausing programs needs Windows 11.
 
 ## How to use it
 
@@ -38,7 +44,7 @@ Windows, security, drivers and cheat protection are left alone. Don't pause an o
 
 1. In **Programs**, click **Undo** for every program you closed, so it can start with Windows again.
 2. In **Settings**, turn off **Start with Windows**. Then right-click Auspex and quit it.
-3. Delete the `auspex.exe` you downloaded, and the folders `C:\Program Files\auspex` and `%LOCALAPPDATA%\auspex`.
+3. Delete the file you downloaded, and the folders `C:\Program Files\auspex` and `%LOCALAPPDATA%\auspex`.
 4. Remove **PawnIO** under **Installed apps** in Windows, unless another tool uses it, such as Fan Control.
 
 ## Good to know

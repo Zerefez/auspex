@@ -13,18 +13,19 @@ pub struct TrayIcon(NOTIFYICONDATAW);
 impl TrayIcon {
     /// Mouse events on the icon arrive at `window` as `message`.
     pub fn new(window: HWND, message: u32, tooltip: &str) -> Self {
-        let mut data = NOTIFYICONDATAW {
+        let text = wide(tooltip);
+        let mut tip = [0; 128];
+        tip[..text.len()].copy_from_slice(&text);
+        let icon = TrayIcon(NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: window,
             uID: 1,
             uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP,
             uCallbackMessage: message,
             hIcon: picture(),
+            szTip: tip,
             ..Default::default()
-        };
-        let text = wide(tooltip);
-        data.szTip[..text.len()].copy_from_slice(&text);
-        let icon = TrayIcon(data);
+        });
         icon.show();
         icon
     }

@@ -255,11 +255,16 @@ mod tests {
 
     #[test]
     fn the_record_has_the_layout_of_windows() {
-        assert_eq!(offset_of!(Record, started), 0x20);
-        assert_eq!(offset_of!(Record, number), 0x50);
-        assert_eq!(offset_of!(Record, session), 0x64);
-        assert_eq!(offset_of!(Record, transferred), 0xE8);
-        assert_eq!(size_of::<Record>(), 0x100);
+        let places = [
+            offset_of!(Record, started),
+            offset_of!(Record, number),
+            offset_of!(Record, session),
+            offset_of!(Record, transferred),
+            size_of::<Record>(),
+        ];
+        let with_64_bits = [0x20, 0x50, 0x64, 0xE8, 0x100];
+        let with_32_bits = [0x20, 0x44, 0x50, 0xA0, 0xB8];
+        assert_eq!(places, if cfg!(target_pointer_width = "64") { with_64_bits } else { with_32_bits });
     }
 
     #[test]

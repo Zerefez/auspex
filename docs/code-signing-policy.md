@@ -4,7 +4,7 @@
 
 ## What gets signed
 
-Only `auspex.exe` and `sensor_test.exe`, built by GitHub from the code in this repository. Nothing that was built on a private PC is signed.
+Only `auspex.exe`, `auspex-arm64.exe`, `auspex-x86.exe` and `sensor_test.exe`, built by GitHub from the code in this repository. Nothing that was built on a private PC is signed.
 
 ## Who does what
 

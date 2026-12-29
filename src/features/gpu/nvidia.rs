@@ -18,6 +18,7 @@ type BusOf = extern "C" fn(Handle, *mut u32) -> i32;
 type LoadOf = extern "C" fn(Handle, *mut Loads) -> i32;
 type Handle = *mut c_void;
 
+const LIBRARY: &str = if cfg!(target_pointer_width = "64") { "nvapi64.dll" } else { "nvapi.dll" };
 const MOST_CARDS: usize = 64;
 
 #[repr(C)]
@@ -41,7 +42,7 @@ unsafe impl Send for NvidiaDriver {}
 
 impl NvidiaDriver {
     pub fn open(slot: Slot) -> Option<Self> {
-        let library = Library::from_system("nvapi64.dll")?;
+        let library = Library::from_system(LIBRARY)?;
         // SAFETY: the numbers and types follow NVIDIA's public headers.
         let (start, unload, list, bus_of, load) = unsafe {
             let find: Find = library.function(c"nvapi_QueryInterface")?;

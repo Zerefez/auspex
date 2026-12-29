@@ -9,7 +9,14 @@ cargo run --example preview -- <folder>
 cargo run --example programs
 ```
 
-GitHub checks the formatting, lints, tests and the build on every push to `main` and every pull request, and keeps the programs from each run for two weeks.
+For another kind of Windows, add its target once, then name it in each command:
+
+```
+rustup target add aarch64-pc-windows-msvc i686-pc-windows-msvc
+cargo build --release --target i686-pc-windows-msvc
+```
+
+GitHub checks the formatting, lints, tests and the build for all three kinds of Windows on every push to `main` and every pull request, and keeps the programs from each run for two weeks.
 
 **Release a version:** set `version` in `Cargo.toml`, build once so `Cargo.lock` follows, and commit. Then push a tag with the same number. GitHub tests it again and publishes the programs with their checksums:
 

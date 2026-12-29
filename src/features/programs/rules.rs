@@ -178,6 +178,7 @@ mod tests {
             (r"c:\program files\some vpn\client.exe", ""),
             (r"d:\steamapps\common\wallpaper_engine\wallpaper64.exe", ""),
             (r"c:\tools\auspex.exe", ""),
+            (r"c:\tools\auspex-arm64.exe", ""),
         ] {
             assert_eq!(limits(&part(path, maker), &[]), Limits::LeftAlone, "{path}");
         }

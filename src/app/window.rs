@@ -5,7 +5,7 @@ use crate::features::cpu;
 use crate::features::programs::Programs;
 use crate::features::tray::{self, Choice, TrayIcon};
 use crate::features::update;
-use crate::platform::{paths, process, screen, wide};
+use crate::platform::{paths, process, screen, wide, Machine};
 use crate::widget::View;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -73,8 +73,27 @@ fn with_app<T>(work: impl FnOnce(&mut App) -> T) -> Option<T> {
     APP.with(|app| app.try_borrow_mut().ok()?.as_mut().map(work))
 }
 
+/// A 64-bit Windows shows a 32-bit program other folders and settings than the real ones, so
+/// Auspex could not keep a program closed there.
+fn suits_windows() -> bool {
+    let windows = Machine::of_windows();
+    let suits = Machine::OF_PROGRAM != Machine::X86 || windows == Machine::X86;
+    if !suits {
+        let text = format!(
+            "This Auspex is for 32-bit Windows, and yours has 64 bits.\n\n\
+             Please get {} from https://github.com/Zerefez/auspex/releases/latest instead.",
+            update::file_for(windows)
+        );
+        unsafe { MessageBoxW(null_mut(), wide(&text).as_ptr(), wide("Auspex").as_ptr(), MB_ICONINFORMATION) };
+    }
+    suits
+}
+
 /// Runs the widget until it is closed. A second copy opens the first one instead.
 pub fn run() {
+    if !suits_windows() {
+        return;
+    }
     let Some(only_copy) = process::claim_name(NAME) else {
         unsafe { PostMessageW(FindWindowW(wide(NAME).as_ptr(), null()), ASKED_TO_OPEN, 0, 0) };
         return;

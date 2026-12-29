@@ -171,10 +171,10 @@ impl Sensors {
 
     fn problem(&self) -> Option<Problem> {
         match (self.has_driver, self.cpu.works()) {
-            (false, _) if cpu::is_supported() => Some(Problem::NoDriver),
-            (false, _) => Some(Problem::NoFanDriver),
-            (true, false) => Some(Problem::NoCpuSensors),
             (true, true) => None,
+            (false, _) if cpu::is_supported() => Some(Problem::NoDriver),
+            (false, _) if driver::is_possible() => Some(Problem::NoFanDriver),
+            _ => Some(Problem::NoCpuSensors),
         }
     }
 

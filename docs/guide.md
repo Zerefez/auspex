@@ -7,12 +7,14 @@ Everything Auspex does, in detail. The short version is in the [readme](../READM
 | Reading | Works on |
 |---|---|
 | CPU load, RAM | Every PC |
-| CPU temperature, power, clock | AMD Ryzen and Intel Core, with PawnIO |
+| CPU temperature, power, clock | AMD Ryzen and Intel Core, with PawnIO on 64-bit Windows |
 | GPU | NVIDIA, AMD and Intel. With several, the separate one with the most memory. Its own memory (VRAM) is shown beside the RAM. Built-in graphics besides it (iGPU) can be turned on in Settings; its power is part of the CPU's. Intel gives no power, and built-in Intel graphics often no temperature |
-| CPU fan and pump | Many Nuvoton and ITE sensor chips, with PawnIO. The pump only on boards listed in `features/fans/board.rs` |
+| CPU fan and pump | Many Nuvoton and ITE sensor chips, with PawnIO on 64-bit Windows. The pump only on boards listed in `features/fans/board.rs` |
 | Whole system power | An estimate for desktop PCs: CPU and GPU, plus typical values for the other parts and the losses, without the screen. The values are in `features/power/mod.rs` |
 
 HWiNFO and Fan Control are not needed.
+
+PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Auspex doesn't offer to install it, and the title says "No CPU sensors". The 32-bit version only runs on 32-bit Windows, because a 64-bit Windows would hide from it what starts with Windows.
 
 ## Controls
 
@@ -67,4 +69,4 @@ Good to know:
 - It looks for a new version on GitHub when you open Settings, at most once an hour, or when you click **Check**. It installs one only when you click **Update**. The download must match the checksum of that release.
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.
 - A failed reading shows as a dash, never as an old or made-up number.
-- **Start with Windows** runs a copy in Program Files, where only an administrator can change it. The **Update** button updates that copy too. After building a version yourself, turn the option off and on again.
+- **Start with Windows** runs a copy in Program Files, where only an administrator can change it. The **Update** button updates that copy too, always with the version for your kind of Windows. After building a version yourself, turn the option off and on again.

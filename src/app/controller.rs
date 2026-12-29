@@ -325,7 +325,7 @@ impl Controller {
 
     /// True once, on a PC without the driver.
     pub fn should_offer_driver(&mut self) -> bool {
-        if self.settings.driver_offered || driver::is_installed() {
+        if self.settings.driver_offered || !driver::is_possible() || driver::is_installed() {
             return false;
         }
         self.settings.driver_offered = true;

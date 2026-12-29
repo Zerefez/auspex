@@ -2,7 +2,6 @@
 
 use super::registers::*;
 use crate::platform::{thread, BusLock, PawnIo};
-use std::arch::x86_64::__cpuid;
 use std::time::Instant;
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::System::Threading::GetSystemTimes;
@@ -65,10 +64,26 @@ enum Model {
     Intel,
 }
 
+/// What the processor says about itself, from its registers EAX to EDX.
+#[cfg(target_arch = "x86_64")]
+fn cpuid(question: u32) -> [u32; 4] {
+    let answer = std::arch::x86_64::__cpuid(question);
+    [answer.eax, answer.ebx, answer.ecx, answer.edx]
+}
+
+/// Never asked, since PawnIO is not possible there.
+#[cfg(not(target_arch = "x86_64"))]
+fn cpuid(_question: u32) -> [u32; 4] {
+    [0; 4]
+}
+
 fn this_cpu() -> Result<Model, String> {
-    let brand = __cpuid(0);
-    let (family, model) = family_model(__cpuid(1).eax);
-    match [brand.ebx, brand.edx, brand.ecx].map(u32::to_le_bytes).concat().as_slice() {
+    if !PawnIo::is_possible() {
+        return Err("PawnIO has no sensors for this kind of Windows".into());
+    }
+    let [_, b, c, d] = cpuid(0);
+    let (family, model) = family_model(cpuid(1)[0]);
+    match [b, d, c].map(u32::to_le_bytes).concat().as_slice() {
         b"AuthenticAMD" if matches!(family, 0x17 | 0x19 | ZEN_5) => Ok(Model::Ryzen { family, model }),
         b"GenuineIntel" => Ok(Model::Intel),
         _ => Err(format!("not a Ryzen or Intel CPU (family {family:#x})")),

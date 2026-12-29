@@ -4,13 +4,23 @@
 //! between the check and its use.
 
 use super::Version;
-use crate::platform::{download, hash, paths};
+use crate::platform::{download, hash, paths, Machine};
 use std::io::{Error, Result};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const RELEASES: &str = "https://github.com/Zerefez/auspex/releases";
+/// The name of the copy that starts with Windows.
 const PROGRAM: &str = "auspex.exe";
+
+/// The name of the program in a release. Versions up to 0.3.0 only know the first one.
+pub fn file_for(windows: Machine) -> &'static str {
+    match windows {
+        Machine::X64 => "auspex.exe",
+        Machine::X86 => "auspex-x86.exe",
+        Machine::Arm64 => "auspex-arm64.exe",
+    }
+}
 
 /// The newest version there is. GitHub redirects "latest" to the page of that version.
 pub fn latest() -> Result<Version> {
@@ -32,9 +42,10 @@ pub fn install(version: Version) -> Result<()> {
 
 fn fetch(version: Version, file: &Path) -> Result<()> {
     let release = format!("{RELEASES}/download/v{version}");
+    let name = file_for(Machine::of_windows());
     let checksums = download::text(&format!("{release}/SHA256SUMS.txt"))?;
-    let expected = checksum_of(PROGRAM, &checksums).ok_or(Error::other("This version has no checksum."))?;
-    download::to_file(&format!("{release}/{PROGRAM}"), file)?;
+    let expected = checksum_of(name, &checksums).ok_or(Error::other("This version has no checksum."))?;
+    download::to_file(&format!("{release}/{name}"), file)?;
     if hash::sha256(&std::fs::read(file)?).as_deref() == Some(expected) {
         return Ok(());
     }
@@ -96,8 +107,9 @@ mod tests {
 
     #[test]
     fn finds_the_right_checksum() {
-        let list = "aa11  auspex.exe\nbb22  sensor_test.exe\ncc33 *other.exe\n";
+        let list = "dd44  auspex-arm64.exe\naa11  auspex.exe\nbb22  sensor_test.exe\ncc33 *other.exe\n";
         assert_eq!(checksum_of("auspex.exe", list), Some("aa11"));
+        assert_eq!(checksum_of("auspex-arm64.exe", list), Some("dd44"));
         assert_eq!(checksum_of("sensor_test.exe", list), Some("bb22"));
         assert_eq!(checksum_of("other.exe", list), Some("cc33"));
         assert_eq!(checksum_of("test.exe", list), None);

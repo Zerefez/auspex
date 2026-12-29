@@ -15,6 +15,10 @@ use std::thread::JoinHandle;
 const INSTALLER: &str = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe";
 const SHA256: &str = "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032";
 
+pub fn is_possible() -> bool {
+    PawnIo::is_possible()
+}
+
 pub fn is_installed() -> bool {
     PawnIo::is_installed()
 }

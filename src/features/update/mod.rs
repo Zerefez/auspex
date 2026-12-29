@@ -7,7 +7,7 @@ mod updater;
 mod version;
 
 #[cfg(windows)]
-pub use install::tidy_up;
+pub use install::{file_for, tidy_up};
 #[cfg(windows)]
 pub use updater::Updater;
 pub use version::Version;
