@@ -34,6 +34,13 @@ Click the RAM to open **Programs**, and pick what should happen to each one:
 
 Windows, security, drivers and cheat protection are left alone. Don't pause an online game.
 
+## Uninstall
+
+1. In **Programs**, click **Undo** for every program you closed, so it can start with Windows again.
+2. In **Settings**, turn off **Start with Windows**. Then right-click Auspex and quit it.
+3. Delete the `auspex.exe` you downloaded, and the folders `C:\Program Files\auspex` and `%LOCALAPPDATA%\auspex`.
+4. Remove **PawnIO** under **Installed apps** in Windows, unless another tool uses it, such as Fan Control.
+
 ## Good to know
 
 - **Settings** has the theme, the size, which numbers to show, starting with Windows, and updates.
@@ -41,6 +48,10 @@ Windows, security, drivers and cheat protection are left alone. Don't pause an o
 - No account, no ads, no tracking.
 
 More: [full guide](docs/guide.md) · [build and change it](docs/development.md) · [contribute](CONTRIBUTING.md)
+
+## Code signing policy
+
+Releases aren't signed yet. The [code signing policy](docs/code-signing-policy.md) says what is planned, who approves a release, and when Auspex goes online.
 
 ## License
 

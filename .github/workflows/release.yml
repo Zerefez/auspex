@@ -33,12 +33,19 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      # For the proof that the programs were built here from this code.
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: auspex
           path: files
+      - uses: actions/attest@v4
+        with:
+          subject-path: files/*.exe
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
