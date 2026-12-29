@@ -58,3 +58,26 @@ jobs:
           cp ../LICENSE ../THIRD-PARTY-LICENSES.txt .
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Auspex $GITHUB_REF_NAME" \
             *.exe packages/auspex.json SHA256SUMS.txt LICENSE THIRD-PARTY-LICENSES.txt
+
+  bucket:
+    name: Update the Scoop bucket
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Commit the new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern auspex.json --dir bucket --clobber
+          git add bucket/auspex.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update the Scoop bucket to version ${GITHUB_REF_NAME#v}"
+          git push

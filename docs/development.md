@@ -25,7 +25,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-**Scoop and winget:** `packaging/` has the files that describe Auspex to them. Each release fills in the version and checksums with `packaging/make.sh`, and publishes `auspex.json` for Scoop. The files for winget go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with a pull request:
+**Scoop and winget:** `packaging/` has the files that describe Auspex to them. Each release fills in the version and checksums with `packaging/make.sh`, and publishes `auspex.json` for Scoop. It then commits the same file to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release. The files for winget go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with a pull request:
 
 ```
 gh release download v0.4.0 --pattern SHA256SUMS.txt

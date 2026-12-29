@@ -26,6 +26,13 @@ Pausing programs needs Windows 11.
 scoop install https://github.com/Zerefez/auspex/releases/latest/download/auspex.json
 ```
 
+Or add Auspex as a bucket, so `scoop search` finds it too:
+
+```
+scoop bucket add auspex https://github.com/Zerefez/auspex
+scoop install auspex
+```
+
 For a newer version, quit Auspex and run `scoop update auspex`.
 
 ## How to use it
