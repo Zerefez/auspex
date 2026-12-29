@@ -27,9 +27,15 @@ pub fn rpm(value: Option<f64>) -> String {
 pub fn product(full: &str) -> String {
     const NOISE: [&str; 5] = ["AMD", "Intel", "NVIDIA", "CPU", "Processor"];
     let plain = full.replace("(R)", " ").replace("(TM)", " ");
+    // Qualcomm names the whole chip, its number and then the part of it.
+    let plain = match plain.split_once(" - ") {
+        Some((_, part)) if part.contains("Adreno") => "Adreno GPU",
+        Some((chip, _)) => chip,
+        None => &plain,
+    };
     let mut words: Vec<_> = plain
         .split_whitespace()
-        .take_while(|word| !word.ends_with("-Core") && !matches!(*word, "@" | "with" | "w/"))
+        .take_while(|word| !word.to_lowercase().ends_with("-core") && !matches!(*word, "@" | "with" | "w/"))
         .filter(|word| !NOISE.contains(word))
         .collect();
     // "13th Gen"
@@ -54,6 +60,10 @@ mod tests {
             ("NVIDIA GeForce RTX 5070", "GeForce RTX 5070"),
             ("AMD Radeon(TM) Graphics", "Radeon Graphics"),
             ("Intel(R) UHD Graphics 770", "UHD Graphics 770"),
+            ("Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU", "Snapdragon X Elite"),
+            ("Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Adreno(TM) GPU", "Adreno GPU"),
+            ("Snapdragon(R) X 10-core X1P64100 @ 3.40 GHz", "Snapdragon X"),
+            ("Snapdragon X2 Elite @ 4.03 GHz", "Snapdragon X2 Elite"),
         ];
         for (full, short) in names {
             assert_eq!(product(full), short);
