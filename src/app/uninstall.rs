@@ -1,7 +1,8 @@
 //! Takes back what Auspex changed on this PC, and removes it.
 //!
 //! The widget starts this program once more for that, and ends. Nothing can then change a
-//! file again, and Windows has woken every paused program. Scoop starts it the same way.
+//! file again, and Windows has woken every paused program. Scoop and Chocolatey start it the
+//! same way.
 
 use super::files;
 use super::window::NAME;
@@ -24,8 +25,8 @@ pub fn is_asked_for() -> bool {
     std::env::args_os().nth(1).is_some_and(|argument| argument == ARGUMENT)
 }
 
-/// `say` tells the user what is left to do, and waits until that is read. Scoop talks to the
-/// user itself.
+/// `say` tells the user what is left to do, and waits until that is read. A tool
+/// that uninstalls all of Auspex talks to the user itself.
 pub fn run(say: impl FnOnce(&str)) -> Result<()> {
     // Keeps Auspex from being started in the meantime.
     let _only_copy = quit_other()?;
@@ -37,7 +38,7 @@ pub fn run(say: impl FnOnce(&str)) -> Result<()> {
     let folder = paths::own_folder().ok_or(Error::other("no Program Files folder"))?;
     remove_files(&program, &folder)?;
     let manager = update::manager();
-    if manager != Some(Manager::Scoop) {
+    if !manager.is_some_and(Manager::uninstalls_all) {
         say(&goodbye(manager, program.starts_with(&folder)));
     }
     if manager.is_none() {

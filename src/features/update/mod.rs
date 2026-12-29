@@ -16,6 +16,7 @@ pub use version::Version;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Manager {
     Scoop,
+    Chocolatey,
     Winget,
 }
 
@@ -24,6 +25,7 @@ impl Manager {
     pub fn command(self) -> &'static str {
         match self {
             Manager::Scoop => "scoop update auspex",
+            Manager::Chocolatey => "choco upgrade auspex",
             Manager::Winget => "winget upgrade auspex",
         }
     }
@@ -32,7 +34,16 @@ impl Manager {
     pub fn uninstall(self) -> &'static str {
         match self {
             Manager::Scoop => "scoop uninstall auspex",
+            Manager::Chocolatey => "choco uninstall auspex",
             Manager::Winget => "winget uninstall auspex",
+        }
+    }
+
+    /// Whether it has Auspex take back its changes before it removes the program.
+    pub fn uninstalls_all(self) -> bool {
+        match self {
+            Manager::Scoop | Manager::Chocolatey => true,
+            Manager::Winget => false,
         }
     }
 }

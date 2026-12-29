@@ -42,6 +42,10 @@ fn manager_of(program: &Path) -> Option<Manager> {
     if OF_SCOOP.iter().any(|name| folder.join(name).exists()) {
         return Some(Manager::Scoop);
     }
+    // Chocolatey keeps the package beside the folder with the program.
+    if folder.parent().is_some_and(|folder| folder.join("auspex.nupkg").exists()) {
+        return Some(Manager::Chocolatey);
+    }
     let path = program.to_string_lossy().to_lowercase();
     [r"\winget\packages\", r"\winget\links\"].iter().any(|part| path.contains(part)).then_some(Manager::Winget)
 }
@@ -140,13 +144,17 @@ mod tests {
         assert_eq!(of(r"C:\Users\me\AppData\Local\Microsoft\WinGet\Links\auspex.exe"), Some(Manager::Winget));
         assert_eq!(of(r"C:\Program Files\WinGet\Packages\Zerefez.Auspex_x\auspex.exe"), Some(Manager::Winget));
 
-        let folder = std::env::temp_dir().join(format!("auspex-manager-{}", std::process::id()));
+        let package = std::env::temp_dir().join(format!("auspex-manager-{}", std::process::id()));
+        let folder = package.join("tools");
         std::fs::create_dir_all(&folder).unwrap();
         let program = folder.join("auspex.exe");
         assert_eq!(manager_of(&program), None);
+        std::fs::write(package.join("auspex.nupkg"), "").unwrap();
+        assert_eq!(manager_of(&program), Some(Manager::Chocolatey));
+        std::fs::remove_file(package.join("auspex.nupkg")).unwrap();
         std::fs::write(folder.join("scoop-install.json"), "{}").unwrap();
         assert_eq!(manager_of(&program), Some(Manager::Scoop));
-        std::fs::remove_dir_all(&folder).unwrap();
+        std::fs::remove_dir_all(&package).unwrap();
     }
 
     #[test]

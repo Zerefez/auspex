@@ -6,7 +6,7 @@ use crate::design_system::components::{
 };
 use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Theme, Tone, Zoom};
-use crate::features::update::{Manager, Status, Version};
+use crate::features::update::{Status, Version};
 use tiny_skia::Pixmap;
 
 const RIGHT: f32 = size::PANEL_WIDTH - size::MARGIN;
@@ -75,10 +75,10 @@ fn update_button(update: Status) -> Option<Button> {
     }
 }
 
-/// The same for removing the program. Scoop has to do that itself.
+/// The same for removing the program, which some tools have to do themselves.
 fn uninstall_text(update: Status) -> (String, Option<(&'static str, Push)>) {
     match update {
-        Status::Managed(manager @ Manager::Scoop) => (format!("To remove: {}", manager.uninstall()), None),
+        Status::Managed(manager) if manager.uninstalls_all() => (format!("To remove: {}", manager.uninstall()), None),
         Status::Installing(_) => ("Removes it from this PC".into(), Some(("Uninstall", Push::Busy))),
         _ => ("Removes it from this PC".into(), Some(("Uninstall", Push::Quiet))),
     }
@@ -179,6 +179,7 @@ fn label(c: &mut Canvas, top: f32, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::features::update::Manager;
     #[test]
     fn every_row_answers_in_its_middle() {
         for has_built_in_gpu in [false, true] {
@@ -217,6 +218,7 @@ mod tests {
         for (update, button) in [
             (Status::Unknown, Some(Button::CheckForUpdates)),
             (Status::Managed(Manager::Scoop), None),
+            (Status::Managed(Manager::Chocolatey), None),
             (Status::Managed(Manager::Winget), None),
             (Status::Checking, None),
             (Status::CheckFailed, Some(Button::CheckForUpdates)),
@@ -228,7 +230,8 @@ mod tests {
             let answers = update_text(update).1.is_some_and(|(_, push)| push != Push::Busy);
             assert_eq!(answers, button.is_some());
             assert_eq!(button_at(&s, update, RIGHT - 40.0, restart_row), Some(Button::Restart));
-            let is_free = !matches!(update, Status::Managed(Manager::Scoop) | Status::Installing(_));
+            let is_free =
+                !matches!(update, Status::Managed(Manager::Scoop | Manager::Chocolatey) | Status::Installing(_));
             assert_eq!(button_at(&s, update, RIGHT - 40.0, uninstall_row), is_free.then_some(Button::Uninstall));
         }
     }

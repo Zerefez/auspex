@@ -25,12 +25,18 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-**Scoop and winget:** `packaging/` has the files that describe Auspex to them. Each release fills in the version and checksums with `packaging/make.sh`, and publishes `auspex.json` for Scoop. It then commits the same file to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release. The files for winget go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with a pull request:
+**Scoop, winget and Chocolatey:** `packaging/` has the files that describe Auspex to them. Each release fills in the version and checksums with `packaging/make.sh`, and publishes `auspex.json` for Scoop. It then commits the same file to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release. The files for winget go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with a pull request:
 
 ```
 gh release download v0.4.0 --pattern SHA256SUMS.txt
 packaging/make.sh 0.4.0 SHA256SUMS.txt packages
 winget validate packages/winget
+```
+
+The same folder then has the package for Chocolatey. It needs version 0.5.1 or later, since earlier ones don't know Chocolatey. Build it on a PC with Chocolatey, and send `auspex.<version>.nupkg` in at [community.chocolatey.org](https://community.chocolatey.org/packages/upload):
+
+```
+choco pack packages/chocolatey/auspex.nuspec
 ```
 
 **See the downloads:** the readme shows how often `auspex.exe` was downloaded, over all versions. Updates count too. For each file of each version:
