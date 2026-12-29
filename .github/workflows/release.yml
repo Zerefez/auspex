@@ -34,6 +34,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: auspex
@@ -45,5 +46,6 @@ jobs:
         working-directory: files
         run: |
           sha256sum auspex.exe sensor_test.exe > SHA256SUMS.txt
+          cp ../LICENSE ../THIRD-PARTY-LICENSES.txt .
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Auspex $GITHUB_REF_NAME" \
-            auspex.exe sensor_test.exe SHA256SUMS.txt
+            auspex.exe sensor_test.exe SHA256SUMS.txt LICENSE THIRD-PARTY-LICENSES.txt

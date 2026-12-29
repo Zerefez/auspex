@@ -3,6 +3,8 @@ name = "auspex"
 version = "0.3.0"
 edition = "2021"
 description = "A small system monitor that hides in the screen edge"
+license = "MIT"
+repository = "https://github.com/Zerefez/auspex"
 default-run = "auspex"
 publish = false
 
