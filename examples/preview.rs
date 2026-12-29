@@ -126,7 +126,7 @@ fn main() {
         },
         fans: BoardFans::default(),
         problem: Some(Problem::NoDriver),
-        ..sample(0.0, (58.0, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)
+        ..sample(0.0, (57.6, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)
     };
     let no_fan_driver = Snapshot {
         cpu: CpuReading { name: "Core i7-13700K".into(), ..no_driver.cpu.clone() },
@@ -145,9 +145,9 @@ fn main() {
         ..no_driver.clone()
     };
     let states = [
-        ("cool", sample(0.0, (58.0, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)),
-        ("warm", sample(0.6, (82.0, Tone::Warm), (73.0, Tone::Cool), Tone::Cool)),
-        ("hot", sample(1.0, (93.0, Tone::Hot), (78.0, Tone::Warm), Tone::Warm)),
+        ("cool", sample(0.0, (57.6, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)),
+        ("warm", sample(0.6, (81.1, Tone::Warm), (73.0, Tone::Cool), Tone::Cool)),
+        ("hot", sample(1.0, (100.8, Tone::Hot), (78.0, Tone::Warm), Tone::Warm)),
         ("missing", missing),
         ("nodriver", no_driver),
         ("nofandriver", no_fan_driver),

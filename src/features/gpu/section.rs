@@ -19,7 +19,7 @@ impl Section for GpuReading {
         let gauge = Gauge {
             title: "GPU",
             model: &self.name,
-            temperature: number(self.celsius, 0, "°"),
+            temperature: number(self.celsius, 1, "°"),
             stats: [
                 Stat { name: "Load", value: number(self.load, 0, "%") },
                 Stat { name: "Power", value: number(self.watts, 0, " W") },
@@ -59,7 +59,7 @@ impl Section for BuiltInGpu<'_> {
         let values = [
             (number(self.0.watts, 0, " W"), p.ink),
             (number(self.0.load, 0, "%"), p.ink),
-            (number(self.0.celsius, 0, "°"), p.number),
+            (number(self.0.celsius, 1, "°"), p.number),
         ];
         for (i, (value, ink)) in values.iter().enumerate() {
             let right = size::PANEL_WIDTH - size::MARGIN - i as f32 * COLUMN;

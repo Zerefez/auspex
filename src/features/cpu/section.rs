@@ -18,7 +18,7 @@ impl Section for CpuReading {
         let gauge = Gauge {
             title: "CPU",
             model: &self.name,
-            temperature: number(self.celsius, 0, "°"),
+            temperature: number(self.celsius, 1, "°"),
             stats: [
                 Stat { name: "Load", value: number(self.load, 0, "%") },
                 Stat { name: "Power", value: number(self.watts, 0, " W") },
