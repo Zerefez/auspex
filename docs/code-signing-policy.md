@@ -1,15 +1,15 @@
 # Code signing policy
 
-**Releases are not signed yet.** Auspex is applying for free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). This page says how signing will work, and will be updated once it does.
+**Releases are not signed yet**, so Windows may warn you. Until then, you can [check where a file comes from](#check-where-a-file-comes-from). This page also says how signing will work once there is a certificate.
 
-## What gets signed
+## What will be signed
 
-Only `auspex.exe`, `auspex-arm64.exe`, `auspex-x86.exe` and `sensor_test.exe`, built by GitHub from the code in this repository. Nothing that was built on a private PC is signed.
+Only `auspex.exe`, `auspex-arm64.exe`, `auspex-x86.exe` and `sensor_test.exe`, built by GitHub from the code in this repository. Nothing that was built on a private PC will be signed.
 
 ## Who does what
 
 - Author and reviewer: [Zerefez](https://github.com/Zerefez). Changes from others are reviewed before they are merged.
-- Approver: [Zerefez](https://github.com/Zerefez). Every release is approved by hand before it is signed.
+- Approver: [Zerefez](https://github.com/Zerefez). Every release is approved by hand.
 
 ## Privacy
 

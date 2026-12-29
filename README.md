@@ -69,12 +69,9 @@ Windows, security, drivers and cheat protection are left alone. Don't pause an o
 - **Settings** has the theme, the size, which numbers to show, starting with Windows, and updates.
 - Auspex only reads your hardware. It never changes clocks, voltages or fan speeds.
 - No account, no ads, no tracking.
+- Releases aren't signed yet. The [code signing policy](docs/code-signing-policy.md) says how to check where a file comes from, who approves a release, and when Auspex goes online.
 
 More: [full guide](docs/guide.md) · [build and change it](docs/development.md) · [contribute](CONTRIBUTING.md)
-
-## Code signing policy
-
-Releases aren't signed yet. Auspex is applying for free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). The [code signing policy](docs/code-signing-policy.md) says what is planned, who approves a release, and when Auspex goes online.
 
 ## License
 
