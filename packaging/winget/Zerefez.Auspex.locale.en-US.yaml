@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 PackageIdentifier: Zerefez.Auspex
 PackageVersion: @VERSION@
 PackageLocale: en-US
@@ -27,4 +27,4 @@ InstallationNotes: >-
   Type auspex in a new terminal to start it. Quit it before you upgrade or uninstall it. Before you uninstall it, also
   click Undo for the programs you closed, and turn off Start with Windows.
 ManifestType: defaultLocale
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0
