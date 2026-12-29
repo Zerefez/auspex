@@ -1,21 +1,21 @@
 {
-    "version": "0.5.0",
+    "version": "0.5.1",
     "description": "A small system monitor that hides in the screen edge, and pauses or closes programs you don't need",
     "homepage": "https://github.com/Zerefez/auspex",
     "license": "MIT",
     "notes": "Quit Auspex before you update it.",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Zerefez/auspex/releases/download/v0.5.0/auspex.exe",
-            "hash": "b528760d6751eb7dd12ac49418fb3ea761dcef270a27a3fc4c0e02e054427df3"
+            "url": "https://github.com/Zerefez/auspex/releases/download/v0.5.1/auspex.exe",
+            "hash": "a26ea635491adc70d0d6e4f5438b716d525640c6596db1e126ccec6781a68f11"
         },
         "32bit": {
-            "url": "https://github.com/Zerefez/auspex/releases/download/v0.5.0/auspex-x86.exe#/auspex.exe",
-            "hash": "dbe9e61446169759e502002e8e36369612b91ed865b85c1dc3a37bfc3770d730"
+            "url": "https://github.com/Zerefez/auspex/releases/download/v0.5.1/auspex-x86.exe#/auspex.exe",
+            "hash": "05206b90cb50206f02f4ec69dab93163968212ba5dfc3c0260f7b6f0f89aff79"
         },
         "arm64": {
-            "url": "https://github.com/Zerefez/auspex/releases/download/v0.5.0/auspex-arm64.exe#/auspex.exe",
-            "hash": "f9042b822dd06d5aed685328bfecc314d6cd52888d27b8d9c5b4ba65dda08b80"
+            "url": "https://github.com/Zerefez/auspex/releases/download/v0.5.1/auspex-arm64.exe#/auspex.exe",
+            "hash": "7bc81fca91e002a0a3c2180b642b94c0cf9a454e024d0768a1ec442357b408d1"
         }
     },
     "pre_uninstall": [
