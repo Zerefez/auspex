@@ -31,4 +31,11 @@ cargo test --locked
 - Auspex only reads the hardware. Changes that write clocks, voltages, limits or fan speeds don't fit.
 - No program is paused or closed unless the user picked that for it.
 
+## Write the commit message
+
+- One commit for one change.
+- The first line says what the commit does, like an order: "Add versions for ARM". At most 72 characters, no full stop.
+- After an empty line, say why, and what changes for the user. The code already shows how.
+- Name an issue it solves in the last line: `Fixes #12`.
+
 By contributing, you agree that your work is under the [MIT License](LICENSE).
