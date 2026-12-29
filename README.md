@@ -2,6 +2,8 @@
 
 # Auspex
 
+[![Downloads](https://img.shields.io/github/downloads/Zerefez/auspex/auspex.exe?displayAssetName=false&label=downloads&color=008f84)](https://github.com/Zerefez/auspex/releases)
+
 See the temperatures, load, fans, RAM and power of your PC, and pause or close programs you don't need right now. One small file, free and open source.
 
 ## Install

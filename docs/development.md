@@ -33,6 +33,12 @@ packaging/make.sh 0.4.0 SHA256SUMS.txt packages
 winget validate packages/winget
 ```
 
+**See the downloads:** the readme shows how often `auspex.exe` was downloaded, over all versions. Updates count too. For each file of each version:
+
+```
+gh api repos/Zerefez/auspex/releases --paginate --jq '.[] | .tag_name as $v | .assets[] | "\($v) \(.download_count) \(.name)"'
+```
+
 ## Structure
 
 Each layer may only use the ones below it.
