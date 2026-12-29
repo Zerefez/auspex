@@ -67,7 +67,7 @@ More: [full guide](docs/guide.md) · [build and change it](docs/development.md) 
 
 ## Code signing policy
 
-Releases aren't signed yet. The [code signing policy](docs/code-signing-policy.md) says what is planned, who approves a release, and when Auspex goes online.
+Releases aren't signed yet. Auspex is applying for free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). The [code signing policy](docs/code-signing-policy.md) says what is planned, who approves a release, and when Auspex goes online.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Releases are not signed yet.** Auspex plans to apply for free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). This page says how signing will work, and will be updated once it does.
+**Releases are not signed yet.** Auspex is applying for free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). This page says how signing will work, and will be updated once it does.
 
 ## What gets signed
 
