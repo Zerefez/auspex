@@ -1,6 +1,7 @@
 //! Reads an AMD Ryzen or Intel CPU. Nothing here changes a clock, voltage or limit.
 
 use super::registers::*;
+use super::windows::WindowsCpu;
 use crate::platform::{thread, BusLock, PawnIo};
 use std::time::Instant;
 use windows_sys::Win32::Foundation::FILETIME;
@@ -30,6 +31,9 @@ mod intel {
     pub const PACKAGE_ENERGY: u64 = 0x611;
 }
 
+/// Anything above is a mistake.
+pub const HIGHEST_MEGAHERTZ: f64 = 8000.0;
+
 /// In MHz. `effective` counts sleeping cores as zero.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Clocks {
@@ -41,6 +45,9 @@ pub struct Clocks {
 pub struct CpuSensor {
     chip: Option<Chip>,
     problem: Option<String>,
+    /// Stands in for the chip while that is missing.
+    windows: Option<WindowsCpu>,
+    cores_only: bool,
     energy: Option<(Instant, u32)>,
     times: Option<(u64, u64)>,
     cycles: Vec<Option<(Instant, u64)>>,
@@ -90,7 +97,7 @@ fn this_cpu() -> Result<Model, String> {
     }
 }
 
-/// Whether PawnIO would bring temperature, power and clocks on this PC.
+/// Whether PawnIO would bring the temperature on this PC, and exact power and clocks.
 pub fn is_supported() -> bool {
     this_cpu().is_ok()
 }
@@ -172,10 +179,11 @@ impl CpuSensor {
             Err(why) => (None, Some(why)),
         };
         let cycles = vec![None; thread::logical_cpus() as usize];
-        CpuSensor { chip, problem, energy: None, times: None, cycles }
+        let windows = chip.is_none().then(WindowsCpu::open);
+        CpuSensor { chip, problem, windows, cores_only: false, energy: None, times: None, cycles }
     }
 
-    /// Why temperature, power and clocks are missing, if they are.
+    /// Why the temperature is missing, if it is. Power and clocks then come from Windows.
     pub fn problem(&self) -> Option<&str> {
         self.problem.as_deref()
     }
@@ -199,10 +207,20 @@ impl CpuSensor {
 
     /// Average since the previous call.
     pub fn watts(&mut self) -> Option<f64> {
+        if let Some(windows) = &mut self.windows {
+            let watts = windows.watts()?;
+            self.cores_only = watts.cores_only;
+            return Some(watts.value);
+        }
         let chip = self.chip.as_ref()?;
         let now = (Instant::now(), chip.energy()?);
         let before = self.energy.replace(now)?;
         watts(before.1, now.1, chip.joules_per_step?, (now.0 - before.0).as_secs_f64())
+    }
+
+    /// Whether the watts leave out built-in graphics.
+    pub fn cores_only(&self) -> bool {
+        self.cores_only
     }
 
     /// Percent since the previous call, over all processors.
@@ -216,6 +234,9 @@ impl CpuSensor {
 
     /// Visits every processor for a moment, so call it only when clocks are shown.
     pub fn clocks(&mut self) -> Clocks {
+        if let Some(windows) = &mut self.windows {
+            return windows.clocks();
+        }
         let Some(chip) = self.chip.as_ref() else { return Clocks::default() };
         let (mut requested, mut effective) = (Vec::new(), Vec::new());
         for (cpu, before) in self.cycles.iter_mut().enumerate() {
@@ -235,10 +256,10 @@ impl CpuSensor {
 
 fn megahertz_between(before: (Instant, u64), now: (Instant, u64)) -> Option<f64> {
     let megahertz = now.1.wrapping_sub(before.1) as f64 / (now.0 - before.0).as_secs_f64() / 1e6;
-    (megahertz < 8000.0).then_some(megahertz)
+    (megahertz < HIGHEST_MEGAHERTZ).then_some(megahertz)
 }
 
-fn mean(values: &[f64]) -> Option<f64> {
+pub fn mean(values: &[f64]) -> Option<f64> {
     (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
 }
 

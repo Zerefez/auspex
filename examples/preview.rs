@@ -23,6 +23,7 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
             celsius: Some(cpu.0),
             load: Some(6.0 + 92.0 * busy),
             watts: Some(37.0 + 110.0 * busy),
+            cores_only: false,
             megahertz: Some(5225.0),
             history: history(cpu.0),
             tone: cpu.1,
@@ -116,7 +117,13 @@ fn main() {
     let folder = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
     let missing = Snapshot { problem: Some(Problem::NoDriver), ..Default::default() };
     let no_driver = Snapshot {
-        cpu: CpuReading { name: "Ryzen 7 9800X3D".into(), load: Some(6.0), ..Default::default() },
+        cpu: CpuReading {
+            name: "Ryzen 7 9800X3D".into(),
+            load: Some(6.0),
+            watts: Some(38.4),
+            megahertz: Some(4988.0),
+            ..Default::default()
+        },
         fans: BoardFans::default(),
         problem: Some(Problem::NoDriver),
         ..sample(0.0, (58.0, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)
@@ -126,6 +133,17 @@ fn main() {
         problem: Some(Problem::NoFanDriver),
         ..no_driver.clone()
     };
+    let arm = Snapshot {
+        cpu: CpuReading {
+            name: "Snapdragon X Elite".into(),
+            cores_only: true,
+            watts: Some(5.2),
+            ..no_driver.cpu.clone()
+        },
+        gpu: GpuReading { name: "Adreno X1-85".into(), load: Some(12.0), built_in: true, ..Default::default() },
+        problem: Some(Problem::NoCpuSensors),
+        ..no_driver.clone()
+    };
     let states = [
         ("cool", sample(0.0, (58.0, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)),
         ("warm", sample(0.6, (82.0, Tone::Warm), (73.0, Tone::Cool), Tone::Cool)),
@@ -133,6 +151,7 @@ fn main() {
         ("missing", missing),
         ("nodriver", no_driver),
         ("nofandriver", no_fan_driver),
+        ("arm", arm),
     ];
     let few = Shown::default().toggled(Reading::Gpu).toggled(Reading::Fans);
     let one = [Reading::Cpu, Reading::Gpu, Reading::Fans, Reading::Memory].into_iter();

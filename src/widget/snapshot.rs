@@ -24,7 +24,7 @@ impl Problem {
     pub fn title(self) -> &'static str {
         match self {
             Problem::NoDriver | Problem::NoFanDriver => "PawnIO is missing",
-            Problem::NoCpuSensors => "No CPU sensors",
+            Problem::NoCpuSensors => "No CPU temperature",
         }
     }
 }

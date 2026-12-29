@@ -2,6 +2,7 @@
 
 mod bus_lock;
 mod com;
+pub mod counters;
 pub mod download;
 pub mod file_info;
 mod handle;

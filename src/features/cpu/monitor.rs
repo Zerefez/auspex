@@ -39,6 +39,7 @@ impl CpuMonitor {
             celsius,
             load: self.sensor.load(),
             watts: self.sensor.watts(),
+            cores_only: self.sensor.cores_only(),
             megahertz: with_clock.then(|| self.sensor.clocks().fastest).flatten(),
             history: self.history.record(Instant::now(), celsius),
             tone: self.tone,

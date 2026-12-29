@@ -7,14 +7,16 @@ Everything Auspex does, in detail. The short version is in the [readme](../READM
 | Reading | Works on |
 |---|---|
 | CPU load, RAM | Every PC |
-| CPU temperature, power, clock | AMD Ryzen and Intel Core, with PawnIO on 64-bit Windows |
+| CPU temperature | AMD Ryzen and Intel Core, with PawnIO on 64-bit Windows |
+| CPU clock | AMD Ryzen and Intel Core with PawnIO. Without it, the clock that Windows reports |
+| CPU power | AMD Ryzen and Intel Core with PawnIO. Without it, PCs where Windows has an energy meter |
 | GPU | NVIDIA, AMD and Intel. With several, the separate one with the most memory. Its own memory (VRAM) is shown beside the RAM. Built-in graphics besides it (iGPU) can be turned on in Settings; its power is part of the CPU's. Intel gives no power, and built-in Intel graphics often no temperature |
 | CPU fan and pump | Many Nuvoton and ITE sensor chips, with PawnIO on 64-bit Windows. The pump only on boards listed in `features/fans/board.rs` |
-| Whole system power | An estimate for desktop PCs: CPU and GPU, plus typical values for the other parts and the losses, without the screen. The values are in `features/power/mod.rs` |
+| Whole system power | An estimate for desktop PCs: CPU and GPU, plus typical values for the other parts and the losses, without the screen. Not on ARM. The values are in `features/power/mod.rs` |
 
 HWiNFO and Fan Control are not needed.
 
-PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Auspex doesn't offer to install it, and the title says "No CPU sensors". The 32-bit version only runs on 32-bit Windows, because a 64-bit Windows would hide from it what starts with Windows.
+PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Auspex doesn't offer to install it, and the title says "No CPU temperature". What Windows calls thermal zones is left out, since they can be any place inside the PC. The 32-bit version only runs on 32-bit Windows, because a 64-bit Windows would hide from it what starts with Windows.
 
 ## Controls
 

@@ -33,17 +33,21 @@ pub struct Power<'a> {
 
 impl Power<'_> {
     /// Missing if either half is missing, since half a sum would mislead. The power of
-    /// built-in graphics is already in that of the CPU.
+    /// built-in graphics is already in that of the CPU, except on ARM.
     fn total(&self) -> Option<f64> {
-        if self.gpu.built_in {
+        if self.gpu.built_in && !self.cpu.cores_only {
             return self.cpu.watts;
         }
         Some(self.cpu.watts? + self.gpu.watts?)
     }
 
-    /// From the wall, without the screen.
+    /// From the wall, without the screen. Not for ARM, where the values of a desktop are far
+    /// too high.
     fn whole_system(&self) -> Option<f64> {
         use estimate::*;
+        if self.cpu.cores_only {
+            return None;
+        }
         let gpu = if self.gpu.built_in { 0.0 } else { self.gpu.watts? };
         let inside = self.cpu.watts? * CPU_SUPPLY + gpu + REST_WATTS;
         Some((inside / EFFICIENCY / STEP).round() * STEP)
@@ -112,5 +116,15 @@ mod tests {
         let cpu = CpuReading { watts: Some(50.0), ..Default::default() };
         let gpu = GpuReading { watts: Some(12.0), built_in: true, ..Default::default() };
         assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), Some(50.0));
+    }
+
+    #[test]
+    fn an_arm_cpu_is_measured_without_its_graphics() {
+        let cpu = CpuReading { watts: Some(5.0), cores_only: true, ..Default::default() };
+        let gpu = GpuReading { built_in: true, ..Default::default() };
+        assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), None);
+        let gpu = GpuReading { watts: Some(2.0), ..gpu };
+        assert_eq!(Power { cpu: &cpu, gpu: &gpu }.total(), Some(7.0));
+        assert_eq!(Power { cpu: &cpu, gpu: &gpu }.whole_system(), None);
     }
 }

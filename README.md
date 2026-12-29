@@ -15,7 +15,7 @@ See the temperatures, load, fans, RAM and power of your PC, and pause or close p
 | Your Windows | File | What works |
 |---|---|---|
 | 64-bit, Intel or AMD | `auspex.exe` | Everything |
-| ARM, such as Snapdragon | `auspex-arm64.exe` | No CPU temperature, power or clock, and no CPU fan or pump |
+| ARM, such as Snapdragon | `auspex-arm64.exe` | No CPU temperature, CPU fan or pump. CPU power only on some PCs |
 | 32-bit | `auspex-x86.exe` | The same as on ARM |
 
 Pausing programs needs Windows 11.

@@ -12,7 +12,7 @@ const MIDDLE: f32 = HEADER + HEIGHT / 2.0;
 /// Below the title bar: which driver is missing, and a button that installs it.
 pub fn draw(c: &mut Canvas, problem: Problem, installing: bool) {
     let p = background(c, HEADER, size::PANEL_WIDTH, HEIGHT, Tone::Cool);
-    let sensors = if problem == Problem::NoFanDriver { "Motherboard fans" } else { "CPU and fan sensors" };
+    let sensors = if problem == Problem::NoFanDriver { "Motherboard fans" } else { "CPU temperature and fans" };
     c.text(size::MARGIN, HEADER + 30.0, sensors, text::BODY, p.ink);
     c.text(size::MARGIN, HEADER + 48.0, "need this free driver", text::BODY, p.ink);
     let (name, push) = if installing { ("Installing", Push::Busy) } else { ("Install", Push::Main) };
