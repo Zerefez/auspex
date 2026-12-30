@@ -4,7 +4,7 @@
 
 [![Downloads](https://img.shields.io/github/downloads/Zerefez/zervitor/zervitor.exe?displayAssetName=false&label=downloads&color=008f84)](https://github.com/Zerefez/zervitor/releases)
 
-See the temperatures, load, fans, RAM and power of your PC, and pause or close programs you don't need right now. One small native Rust file (~1.3 MB), free and open source.
+See the temperatures, load, fans, RAM and power of your PC in a widget that auto-hides in the screen edge, and suspend (pause) or close background programs to free up RAM on Windows 11. One small native Rust file (~1.3 MB), free and open source.
 
 Try the interactive preview at [zervitor.app](https://zervitor.app), read the [CPU temperature and RAM guide](https://zervitor.app/windows-11-cpu-temperature-and-ram), or see [how Zervitor compares to HWiNFO, Task Manager and LibreHardwareMonitor](https://zervitor.app/compare).
 
