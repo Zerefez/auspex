@@ -37,6 +37,14 @@ scoop install zervitor
 
 For a newer version, quit Zervitor and run `scoop update zervitor`.
 
+**With [Chocolatey](https://community.chocolatey.org/packages/zervitor):**
+
+```
+choco install zervitor
+```
+
+For a newer version, run `choco upgrade zervitor`.
+
 ## How to use it
 
 ![Hidden, with the mouse on it, and open](docs/steps.png)
@@ -61,7 +69,7 @@ Windows, security, drivers and cheat protection are left alone. Don't pause an o
 
 ## Uninstall
 
-Open **Settings** and click **Uninstall**. With Scoop, run `scoop uninstall zervitor` instead.
+Open **Settings** and click **Uninstall**. With Scoop, run `scoop uninstall zervitor`, or with Chocolatey, run `choco uninstall zervitor`.
 
 Both also remove the settings, and let the programs you closed start with Windows again. The driver PawnIO stays, since other tools such as Fan Control may use it. You can remove it in Windows, under **Installed apps**.
 
