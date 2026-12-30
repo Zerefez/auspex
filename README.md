@@ -4,7 +4,9 @@
 
 [![Downloads](https://img.shields.io/github/downloads/Zerefez/zervitor/zervitor.exe?displayAssetName=false&label=downloads&color=008f84)](https://github.com/Zerefez/zervitor/releases)
 
-See the temperatures, load, fans, RAM and power of your PC, and pause or close programs you don't need right now. One small file, free and open source.
+See the temperatures, load, fans, RAM and power of your PC, and pause or close programs you don't need right now. One small native Rust file (~1.3 MB), free and open source.
+
+Try the interactive preview at [zervitor.app](https://zervitor.app), read the [CPU temperature and RAM guide](https://zervitor.app/windows-11-cpu-temperature-and-ram), or see [how Zervitor compares to HWiNFO, Task Manager and LibreHardwareMonitor](https://zervitor.app/compare).
 
 ## Install
 
@@ -67,6 +69,7 @@ Both also remove the settings, and let the programs you closed start with Window
 
 - **Settings** has the theme, the size, which numbers to show, starting with Windows, updates, and uninstalling.
 - Zervitor only reads your hardware. It never changes clocks, voltages or fan speeds.
+- Uses PawnIO (a modern, signed driver) instead of WinRing0, which Windows Defender flags on older monitoring tools.
 - No account, no ads, no tracking.
 - Releases aren't signed yet. The [code signing policy](docs/code-signing-policy.md) says how to check where a file comes from, who approves a release, and when Zervitor goes online.
 
