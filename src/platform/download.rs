@@ -14,9 +14,10 @@ pub fn text(address: &str) -> Result<String> {
     curl(&["--location", "--max-time", "30", address])
 }
 
-/// Where an address sends the browser, without going there.
-pub fn redirect(address: &str) -> Result<String> {
-    curl(&["--head", "--max-time", "30", "--output", "NUL", "--write-out", "%{redirect_url}", address])
+/// Where the browser ends up with an address. It can be sent on several times, for example
+/// after a project on GitHub got a new name.
+pub fn destination(address: &str) -> Result<String> {
+    curl(&["--head", "--location", "--max-time", "30", "--output", "NUL", "--write-out", "%{url_effective}", address])
 }
 
 fn curl(arguments: &[&str]) -> Result<String> {

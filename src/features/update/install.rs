@@ -24,7 +24,7 @@ pub fn file_for(windows: Machine) -> &'static str {
 
 /// The newest version there is. GitHub redirects "latest" to the page of that version.
 pub fn latest() -> Result<Version> {
-    let page = download::redirect(&format!("{RELEASES}/latest"))?;
+    let page = download::destination(&format!("{RELEASES}/latest"))?;
     let tag = page.rsplit_once("/tag/v").map(|(_, version)| version.trim());
     tag.and_then(Version::parse).ok_or(Error::other("GitHub did not name a version."))
 }
