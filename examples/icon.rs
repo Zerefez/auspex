@@ -1,8 +1,9 @@
-//! Draws app.ico again after a change to the mark: cargo run --example icon
+//! Draws app.ico and Chocolatey's icon again after a change to the mark: cargo run --example icon
 
 use zervitor::design_system::mark;
 
 const SIZES: [u32; 9] = [16, 20, 24, 32, 40, 48, 64, 128, 256];
+const CHOCOLATEY: u32 = 256;
 const HEADER: usize = 6;
 const ENTRY: usize = 16;
 
@@ -25,5 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     file.extend(data);
     std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/app.ico"), file)?;
+    let picture = mark(CHOCOLATEY).into_pixels().encode_png()?;
+    std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/packaging/chocolatey/icon.png"), picture)?;
     Ok(())
 }
