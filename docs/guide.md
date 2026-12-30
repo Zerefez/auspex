@@ -64,9 +64,9 @@ Good to know:
 
 ## Coming from Auspex
 
-Up to version 0.5.1, Zervitor was called Auspex. Start Zervitor once, and it closes Auspex and takes over your settings, the programs you closed or paused, and **Start with Windows**. Don't uninstall Auspex first: that lets the programs you closed start with Windows again, and Zervitor could not know about them.
+Up to version 0.5.1, Zervitor was called Auspex. Press **Update** in its settings. If that finds nothing, download the [latest release](https://github.com/Zerefez/zervitor/releases/latest) and start it once. Zervitor closes Auspex and takes over your settings, the programs you closed or paused, and **Start with Windows**. Don't uninstall Auspex first: that lets the programs you closed start with Windows again, and Zervitor could not know about them.
 
-If you got Auspex from Scoop, run `scoop uninstall auspex` afterwards. Auspex can't update itself to Zervitor, so get it from the [latest release](https://github.com/Zerefez/zervitor/releases/latest).
+If you got Auspex from Scoop, install Zervitor with Scoop, start it once, and then run `scoop uninstall auspex`.
 
 ## Safety
 

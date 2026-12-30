@@ -53,6 +53,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         working-directory: files
         run: |
+          # Versions up to 0.5.1 look for an update under the old name.
+          for file in zervitor*.exe; do cp "$file" "${file/zervitor/auspex}"; done
           sha256sum *.exe > SHA256SUMS.txt
           bash ../packaging/make.sh "${GITHUB_REF_NAME#v}" SHA256SUMS.txt packages
           cp ../LICENSE ../THIRD-PARTY-LICENSES.txt .
