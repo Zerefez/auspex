@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn a_changed_file_is_refused() {
-        let file = std::env::temp_dir().join(format!("auspex-check-{}", std::process::id()));
+        let file = std::env::temp_dir().join(format!("zervitor-check-{}", std::process::id()));
         std::fs::write(&file, "something else").unwrap();
         let result = check(&file);
         std::fs::remove_file(&file).unwrap();

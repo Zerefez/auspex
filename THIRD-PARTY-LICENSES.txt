@@ -1,4 +1,4 @@
-Auspex itself is under the MIT License, see LICENSE. The program also contains the
+Zervitor itself is under the MIT License, see LICENSE. The program also contains the
 parts below, each under its own license.
 
 PawnIO.Modules 0.2.11 by namazso, LGPL-2.1

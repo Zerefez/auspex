@@ -26,7 +26,7 @@ pub fn start_again(arguments: &[&str]) -> std::io::Result<()> {
 }
 
 /// Opens a file, or something in a place that only Windows knows ("shell:..."), the way a
-/// double click does. It gets the rights that programs normally have. Whatever Auspex starts
+/// double click does. It gets the rights that programs normally have. Whatever Zervitor starts
 /// itself would get its own rights, those of an administrator.
 pub fn open_as_user(what: &str) -> std::io::Result<()> {
     if !what.starts_with("shell:") {

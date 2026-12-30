@@ -4,7 +4,7 @@
 
 ## What will be signed
 
-Only `auspex.exe`, `auspex-arm64.exe`, `auspex-x86.exe` and `sensor_test.exe`, built by GitHub from the code in this repository. Nothing that was built on a private PC will be signed.
+Only `zervitor.exe`, `zervitor-arm64.exe`, `zervitor-x86.exe` and `sensor_test.exe`, built by GitHub from the code in this repository. Nothing that was built on a private PC will be signed.
 
 ## Who does what
 
@@ -13,7 +13,7 @@ Only `auspex.exe`, `auspex-arm64.exe`, `auspex-x86.exe` and `sensor_test.exe`, b
 
 ## Privacy
 
-Auspex collects nothing and sends no personal data. It goes online only for this:
+Zervitor collects nothing and sends no personal data. It goes online only for this:
 
 | When | Where | What for |
 |---|---|---|
@@ -28,9 +28,9 @@ As with every website, GitHub sees your IP address then. See [GitHub's privacy s
 Every release after v0.3.0 has a proof that GitHub built it from this code. With the [GitHub CLI](https://cli.github.com):
 
 ```
-gh attestation verify auspex.exe --repo Zerefez/auspex
+gh attestation verify zervitor.exe --repo Zerefez/zervitor
 ```
 
 ## Report a problem
 
-If a file looks wrong, open an [issue](https://github.com/Zerefez/auspex/issues).
+If a file looks wrong, open an [issue](https://github.com/Zerefez/zervitor/issues).

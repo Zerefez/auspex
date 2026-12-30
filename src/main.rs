@@ -2,7 +2,7 @@
 
 #[cfg(windows)]
 fn main() {
-    auspex::app::run();
+    zervitor::app::run();
 }
 
 #[cfg(not(windows))]

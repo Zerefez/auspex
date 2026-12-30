@@ -1,9 +1,9 @@
-//! Prints how Auspex sees the programs on this PC, and changes nothing:
+//! Prints how Zervitor sees the programs on this PC, and changes nothing:
 //!
 //!     cargo run --example programs
 
-use auspex::features::programs::{families, start_entries, Entry, Family, Limits, Part, Scanner};
 use std::time::{Duration, Instant};
+use zervitor::features::programs::{families, start_entries, Entry, Family, Limits, Part, Scanner};
 
 fn main() {
     let mut scanner = Scanner::default();
@@ -38,7 +38,7 @@ fn main() {
         );
     }
 
-    println!("\nWhat Auspex would switch off when one of them is closed:");
+    println!("\nWhat Zervitor would switch off when one of them is closed:");
     let start = Instant::now();
     for family in families.iter().filter(|family| family.limits(&scanner.synced) != Limits::LeftAlone) {
         for Entry { place, name, .. } in start_entries(&family.traces(&parts)) {

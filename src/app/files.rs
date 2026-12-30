@@ -1,13 +1,13 @@
-//! Where Auspex keeps what the user chose.
+//! Where Zervitor keeps what the user chose.
 
 use crate::platform::paths;
 use std::path::PathBuf;
 
 pub fn settings() -> PathBuf {
-    paths::local_app_data().unwrap_or_default().join("auspex").join("settings.txt")
+    paths::local_app_data().unwrap_or_default().join("zervitor").join("settings.txt")
 }
 
-/// What the user picked for each program. Auspex acts on it as an administrator, so nobody
+/// What the user picked for each program. Zervitor acts on it as an administrator, so nobody
 /// else may change it.
 pub fn programs() -> Option<PathBuf> {
     Some(paths::own_folder()?.join(format!("programs-{}.txt", paths::user()?)))

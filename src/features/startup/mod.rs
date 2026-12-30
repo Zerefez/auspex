@@ -8,7 +8,7 @@ use crate::platform::{paths, tasks};
 use std::io::{Error, Result};
 use std::path::{Path, PathBuf};
 
-const TASK: &str = "auspex";
+const TASK: &str = "zervitor";
 
 pub fn is_enabled() -> bool {
     tasks::run(&["/Query", "/TN", TASK]).is_ok()
@@ -16,7 +16,7 @@ pub fn is_enabled() -> bool {
 
 pub fn enable() -> Result<()> {
     let program = install()?;
-    let plan = std::env::temp_dir().join(format!("auspex-{}.xml", std::process::id()));
+    let plan = std::env::temp_dir().join(format!("zervitor-{}.xml", std::process::id()));
     std::fs::write(&plan, tasks::to_utf16_file(&task_plan(&program)))?;
     let result = tasks::run(&["/Create", "/F", "/TN", TASK, "/XML", &plan.to_string_lossy()]);
     let _ = std::fs::remove_file(&plan);
@@ -30,7 +30,7 @@ pub fn disable() -> Result<()> {
 
 fn install() -> Result<PathBuf> {
     let folder = paths::own_folder().ok_or(Error::other("no Program Files folder"))?;
-    let target = folder.join("auspex.exe");
+    let target = folder.join("zervitor.exe");
     let current = std::env::current_exe()?;
     if current != target {
         std::fs::create_dir_all(&folder)?;

@@ -1,14 +1,14 @@
 //! Saves every state as a PNG, with sample values: cargo run --example preview -- <folder>
 
-use auspex::design_system::components::Sample;
-use auspex::design_system::{Side, Theme, Tone, Zoom};
-use auspex::features::cpu::CpuReading;
-use auspex::features::fans::BoardFans;
-use auspex::features::gpu::GpuReading;
-use auspex::features::memory::MemoryReading;
-use auspex::features::programs::{List, Row, Status as Doing, Use, Wish};
-use auspex::features::update::{Manager, Status, Version};
-use auspex::widget::{render, scroll, Problem, Reading, Shown, Snapshot, Style, View};
+use zervitor::design_system::components::Sample;
+use zervitor::design_system::{Side, Theme, Tone, Zoom};
+use zervitor::features::cpu::CpuReading;
+use zervitor::features::fans::BoardFans;
+use zervitor::features::gpu::GpuReading;
+use zervitor::features::memory::MemoryReading;
+use zervitor::features::programs::{List, Row, Status as Doing, Use, Wish};
+use zervitor::features::update::{Manager, Status, Version};
+use zervitor::widget::{render, scroll, Problem, Reading, Shown, Snapshot, Style, View};
 
 fn history(now: f64) -> Vec<Sample> {
     let celsius = |age: f32| now as f32 - age * 0.12 + (age * 0.7).sin() * 1.6;

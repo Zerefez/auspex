@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn the_file_is_replaced_as_a_whole() {
-        let folder = std::env::temp_dir().join(format!("auspex-book-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("zervitor-book-{}", std::process::id()));
         let file = folder.join("inside").join("programs.txt");
         let mut book = Book::open(Some(file.clone()));
         assert!(book.keys().is_empty());

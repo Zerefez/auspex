@@ -33,7 +33,7 @@ pub enum Status {
         /// Something would have started it again, and does not any more.
         kept_off: bool,
     },
-    /// The same, but Auspex could not switch off what starts it.
+    /// The same, but Zervitor could not switch off what starts it.
     ClosedForNow,
 }
 
@@ -55,7 +55,7 @@ pub struct Row {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct List {
     pub rows: Vec<Row>,
-    /// How many more programs run that Auspex does not touch.
+    /// How many more programs run that Zervitor does not touch.
     pub left_alone: usize,
     /// Whether anyone has looked yet.
     pub is_known: bool,

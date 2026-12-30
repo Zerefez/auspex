@@ -1,6 +1,6 @@
-use auspex::platform::thread::logical_cpus;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use zervitor::platform::thread::logical_cpus;
 
 /// Keeps every processor busy until it goes out of scope.
 pub struct CpuLoad(Arc<AtomicBool>);

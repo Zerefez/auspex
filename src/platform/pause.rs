@@ -22,7 +22,7 @@ pub struct Pauser {
     _library: Library,
 }
 
-/// A process that does nothing until this is dropped. Windows wakes it by itself when Auspex
+/// A process that does nothing until this is dropped. Windows wakes it by itself when Zervitor
 /// is gone, for whatever reason.
 pub struct Paused(#[allow(dead_code)] Handle);
 

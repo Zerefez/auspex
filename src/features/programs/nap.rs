@@ -30,7 +30,7 @@ pub struct Nap {
 pub enum Awake {
     /// Something is going on in it, or it can't be tried out at the moment.
     ForNow,
-    /// The mouse and the keyboard would wait for it, or Windows does not let Auspex.
+    /// The mouse and the keyboard would wait for it, or Windows does not let Zervitor.
     Always,
 }
 

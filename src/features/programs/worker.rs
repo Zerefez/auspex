@@ -151,7 +151,7 @@ struct Worker<F> {
     /// By the key of each marked program.
     states: HashMap<String, State>,
     /// Whether the mouse and the keyboard work while a program is paused. Found out again
-    /// each time that Auspex starts, since programs change.
+    /// each time that Zervitor starts, since programs change.
     is_harmless: HashMap<String, bool>,
     /// What to say about a program that was asked to close.
     closing: HashMap<String, Status>,

@@ -39,7 +39,7 @@ fn run() -> String {
     const SECONDS: u64 = 60;
     const BUSY: std::ops::Range<u64> = 20..40;
 
-    auspex::platform::thread::go_first();
+    zervitor::platform::thread::go_first();
     let mut sensors = sensors::Sensors::open();
     let mut rows = comparison::rows();
     let mut load = None;

@@ -120,7 +120,7 @@ impl Canvas {
         fonts::width(text, style)
     }
 
-    /// Text from outside Auspex can have letters that the built-in fonts lack.
+    /// Text from outside Zervitor can have letters that the built-in fonts lack.
     pub fn can_draw(text: &str) -> bool {
         fonts::has_all(text)
     }

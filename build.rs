@@ -4,13 +4,13 @@
 use std::path::Path;
 
 /// The name of each program, and what it says about itself.
-const PROGRAMS: [(&str, &str); 2] = [("auspex", "Auspex"), ("sensor_test", "Auspex sensor test")];
+const PROGRAMS: [(&str, &str); 2] = [("zervitor", "Zervitor"), ("sensor_test", "Zervitor sensor test")];
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=app.manifest");
     println!("cargo:rerun-if-changed=app.ico");
-    println!("cargo:rerun-if-env-changed=AUSPEX_RES");
+    println!("cargo:rerun-if-env-changed=ZERVITOR_RES");
     let env = |name: &str| std::env::var(name).unwrap_or_default();
     let folder = env("CARGO_MANIFEST_DIR");
     let folder = Path::new(&folder);
@@ -26,9 +26,9 @@ fn main() {
         println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
         println!("cargo:rustc-link-arg-bins=/MANIFESTUAC:NO");
         println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{}", folder.join("app.manifest").display());
-    } else if !env("AUSPEX_RES").is_empty() {
+    } else if !env("ZERVITOR_RES").is_empty() {
         // Other toolchains: a compiled resource file made beforehand.
-        println!("cargo:rustc-link-arg-bins={}", env("AUSPEX_RES"));
+        println!("cargo:rustc-link-arg-bins={}", env("ZERVITOR_RES"));
     }
 }
 
@@ -55,7 +55,7 @@ FILETYPE 0x1
             VALUE "InternalName", "{program}"
             VALUE "LegalCopyright", "Copyright (c) 2026 Zerefez, MIT License"
             VALUE "OriginalFilename", "{program}.exe"
-            VALUE "ProductName", "Auspex"
+            VALUE "ProductName", "Zervitor"
             VALUE "ProductVersion", "{version}"
         }}
     }}

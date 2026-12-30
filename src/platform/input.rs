@@ -73,10 +73,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn what_auspex_does_is_not_the_user() {
+    fn what_zervitor_does_is_not_the_user() {
         let own = 5000 << 32 | 1000;
         assert_eq!(by_user(5000, own), 1000, "nobody has done anything since");
         assert_eq!(by_user(5016, own), 5016, "the user is back");
-        assert_eq!(by_user(1000, 0), 1000, "Auspex has not done anything yet");
+        assert_eq!(by_user(1000, 0), 1000, "Zervitor has not done anything yet");
     }
 }

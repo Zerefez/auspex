@@ -22,7 +22,7 @@ pub fn program_files() -> Option<PathBuf> {
 
 /// Only an administrator can change files here, so no other program can swap them.
 pub fn own_folder() -> Option<PathBuf> {
-    program_files().map(|folder| folder.join("auspex"))
+    program_files().map(|folder| folder.join("zervitor"))
 }
 
 pub fn local_app_data() -> Option<PathBuf> {

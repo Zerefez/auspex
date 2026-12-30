@@ -25,25 +25,25 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-**Scoop, winget and Chocolatey:** `packaging/` has the files that describe Auspex to them. Each release fills in the version and checksums with `packaging/make.sh`, and publishes `auspex.json` for Scoop. It then commits the same file to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release. The files for winget go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with a pull request:
+**Scoop, winget and Chocolatey:** `packaging/` has the files that describe Zervitor to them. Each release fills in the version and checksums with `packaging/make.sh`, and publishes `zervitor.json` for Scoop. It then commits the same file to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release. The files for winget go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with a pull request:
 
 ```
-gh release download v0.4.0 --pattern SHA256SUMS.txt
-packaging/make.sh 0.4.0 SHA256SUMS.txt packages
+gh release download v0.6.0 --pattern SHA256SUMS.txt
+packaging/make.sh 0.6.0 SHA256SUMS.txt packages
 winget validate packages/winget
 ```
 
-The same folder then has the package for Chocolatey. It needs version 0.5.1 or later, since earlier ones don't know Chocolatey. Build it on a PC with Chocolatey, and send it in with the API key from your account at [community.chocolatey.org](https://community.chocolatey.org/account):
+The same folder then has the package for Chocolatey. Build it on a PC with Chocolatey, and send it in with the API key from your account at [community.chocolatey.org](https://community.chocolatey.org/account):
 
 ```
-choco pack packages/chocolatey/auspex.nuspec
-choco push auspex.0.5.1.nupkg --source https://push.chocolatey.org/ --api-key <key>
+choco pack packages/chocolatey/zervitor.nuspec
+choco push zervitor.0.6.0.nupkg --source https://push.chocolatey.org/ --api-key <key>
 ```
 
-**See the downloads:** the readme shows how often `auspex.exe` was downloaded, over all versions. Updates count too. For each file of each version:
+**See the downloads:** the readme shows how often `zervitor.exe` was downloaded, over all versions. Updates count too. For each file of each version:
 
 ```
-gh api repos/Zerefez/auspex/releases --paginate --jq '.[] | .tag_name as $v | .assets[] | "\($v) \(.download_count) \(.name)"'
+gh api repos/Zerefez/zervitor/releases --paginate --jq '.[] | .tag_name as $v | .assets[] | "\($v) \(.download_count) \(.name)"'
 ```
 
 ## Structure
@@ -62,7 +62,7 @@ src/
   platform/         small safe wrappers around Windows
   bin/sensor_test/  compares the sensors with HWiNFO
 examples/preview.rs   saves every state as a picture
-examples/programs.rs  lists the programs of this PC and what Auspex would do with them
+examples/programs.rs  lists the programs of this PC and what Zervitor would do with them
 ```
 
 **Change the look:** `design_system/tokens.rs`.

@@ -1,4 +1,3 @@
-use auspex::platform::{wide, Handle};
 use std::ptr::null;
 use std::time::Instant;
 use windows_sys::Win32::Foundation::FILETIME;
@@ -7,6 +6,7 @@ use windows_sys::Win32::System::Threading::{
     GetActiveProcessorCount, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowThreadProcessId};
+use zervitor::platform::{wide, Handle};
 
 /// Follows how much memory and CPU time the running widget uses.
 pub struct WidgetCost {
@@ -20,7 +20,7 @@ impl WidgetCost {
     pub fn start() -> Option<Self> {
         let mut id = 0;
         let process = unsafe {
-            GetWindowThreadProcessId(FindWindowW(wide("auspex").as_ptr(), null()), &mut id);
+            GetWindowThreadProcessId(FindWindowW(wide("zervitor").as_ptr(), null()), &mut id);
             OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, 0, id)
         };
         let process = (!process.is_null()).then_some(Handle(process))?;

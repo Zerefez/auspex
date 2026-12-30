@@ -165,7 +165,7 @@ pub struct TestKey {
 impl TestKey {
     /// The name keeps tests apart that run at the same time.
     pub fn new(name: &str) -> Self {
-        let path = format!(r"Software\auspex-test-{name}-{}", std::process::id());
+        let path = format!(r"Software\zervitor-test-{name}-{}", std::process::id());
         assert!(Key::open(Root::User, &path).is_none());
         TestKey { key: Key::open_to_change(Root::User, &path).unwrap(), path }
     }

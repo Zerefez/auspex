@@ -18,7 +18,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-pub const NAME: &str = "auspex";
+pub const NAME: &str = "zervitor";
 
 const READING: u32 = WM_APP + 1;
 const TRAY: u32 = WM_APP + 2;
@@ -45,11 +45,11 @@ const TOLD_TO_ALL: [u32; 10] = [
 ];
 
 const SETTING_FAILED: &str = "Could not change this setting.";
-const RESTART_FAILED: &str = "Could not start Auspex again.";
-const UNINSTALL_FAILED: &str = "Could not uninstall Auspex completely.";
+const RESTART_FAILED: &str = "Could not start Zervitor again.";
+const UNINSTALL_FAILED: &str = "Could not uninstall Zervitor completely.";
 const DRIVER_FAILED: &str = "Could not finish installing PawnIO. You can also get it from https://pawnio.eu.";
 
-const UPDATE_FAILED: &str = "Could not update Auspex.";
+const UPDATE_FAILED: &str = "Could not update Zervitor.";
 
 /// Long enough that brushing past the edge, or using a scrollbar there, does nothing.
 const HOVER: (usize, u32) = (1, 120);
@@ -83,17 +83,17 @@ fn with_app<T>(work: impl FnOnce(&mut App) -> T) -> Option<T> {
 }
 
 /// A 64-bit Windows shows a 32-bit program other folders and settings than the real ones, so
-/// Auspex could not keep a program closed there.
+/// Zervitor could not keep a program closed there.
 fn suits_windows() -> bool {
     let windows = Machine::of_windows();
     let suits = Machine::OF_PROGRAM != Machine::X86 || windows == Machine::X86;
     if !suits {
         let text = format!(
-            "This Auspex is for 32-bit Windows, and yours has 64 bits.\n\n\
-             Please get {} from https://github.com/Zerefez/auspex/releases/latest instead.",
+            "This Zervitor is for 32-bit Windows, and yours has 64 bits.\n\n\
+             Please get {} from https://github.com/Zerefez/zervitor/releases/latest instead.",
             update::file_for(windows)
         );
-        unsafe { MessageBoxW(null_mut(), wide(&text).as_ptr(), wide("Auspex").as_ptr(), MB_ICONINFORMATION) };
+        unsafe { MessageBoxW(null_mut(), wide(&text).as_ptr(), wide("Zervitor").as_ptr(), MB_ICONINFORMATION) };
     }
     suits
 }
@@ -124,7 +124,7 @@ pub fn run() {
     let programs = Programs::start(files::programs(), tell_window(PROGRAMS));
     let app = App {
         controller: Controller::new(window, sampler, programs),
-        tray: TrayIcon::new(window, TRAY, "Auspex"),
+        tray: TrayIcon::new(window, TRAY, "Zervitor"),
         mouse_inside: false,
         taskbar_created: listen_to_others(window),
         next: None,
@@ -156,7 +156,7 @@ pub fn run() {
 fn remove() {
     let result = uninstall::run(|text| {
         let style = MB_ICONINFORMATION | MB_SETFOREGROUND;
-        unsafe { MessageBoxW(null_mut(), wide(text).as_ptr(), wide("Auspex").as_ptr(), style) };
+        unsafe { MessageBoxW(null_mut(), wide(text).as_ptr(), wide("Zervitor").as_ptr(), style) };
     });
     let failed = result.is_err();
     report(null_mut(), UNINSTALL_FAILED, Some(result));
@@ -167,10 +167,10 @@ fn remove() {
 
 /// The button is easy to hit by mistake, so "No" is the usual answer.
 fn wants_to_uninstall(window: HWND) -> bool {
-    let question = "Uninstall Auspex?\n\n\
+    let question = "Uninstall Zervitor?\n\n\
                     This also removes its settings. Programs that you closed will start with Windows again.";
     let style = MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND;
-    unsafe { MessageBoxW(window, wide(question).as_ptr(), wide("Auspex").as_ptr(), style) == IDYES }
+    unsafe { MessageBoxW(window, wide(question).as_ptr(), wide("Zervitor").as_ptr(), style) == IDYES }
 }
 
 /// Ends the widget. What comes next has to wait until then.
@@ -187,11 +187,11 @@ fn offer_driver(window: HWND) {
     let readings =
         if cpu::is_supported() { "CPU temperature, power, clock and fan speeds" } else { "motherboard fan speeds" };
     let question = format!(
-        "To show {readings}, Auspex needs PawnIO, a free driver from https://pawnio.eu.\n\n\
+        "To show {readings}, Zervitor needs PawnIO, a free driver from https://pawnio.eu.\n\n\
          Download (3 MB) and install it now?"
     );
     let style = MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND;
-    if unsafe { MessageBoxW(window, wide(&question).as_ptr(), wide("Auspex").as_ptr(), style) } == IDYES {
+    if unsafe { MessageBoxW(window, wide(&question).as_ptr(), wide("Zervitor").as_ptr(), style) } == IDYES {
         with_app(|app| app.controller.install_driver());
     }
 }
@@ -299,7 +299,7 @@ fn open_menu(window: HWND) {
 fn report(window: HWND, failed: &str, result: Option<std::io::Result<()>>) {
     if let Some(Err(why)) = result {
         let text = wide(&format!("{failed}\n\n{why}"));
-        unsafe { MessageBoxW(window, text.as_ptr(), wide("Auspex").as_ptr(), MB_ICONWARNING) };
+        unsafe { MessageBoxW(window, text.as_ptr(), wide("Zervitor").as_ptr(), MB_ICONWARNING) };
     }
 }
 

@@ -21,10 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Versions up to 0.3.0 look for exactly this file when they update.
-          - { name: x64, runner: windows-2025, target: x86_64-pc-windows-msvc, file: auspex.exe }
-          - { name: x86, runner: windows-2025, target: i686-pc-windows-msvc, file: auspex-x86.exe }
-          - { name: arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc, file: auspex-arm64.exe }
+          - { name: x64, runner: windows-2025, target: x86_64-pc-windows-msvc, file: zervitor.exe }
+          - { name: x86, runner: windows-2025, target: i686-pc-windows-msvc, file: zervitor-x86.exe }
+          - { name: arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc, file: zervitor-arm64.exe }
     runs-on: ${{ matrix.runner }}
     env:
       CARGO_BUILD_TARGET: ${{ matrix.target }}
@@ -58,7 +57,7 @@ jobs:
       - name: Collect the programs
         run: |
           mkdir files
-          cp "target/$CARGO_BUILD_TARGET/release/auspex.exe" "files/${{ matrix.file }}"
+          cp "target/$CARGO_BUILD_TARGET/release/zervitor.exe" "files/${{ matrix.file }}"
           if [ "${{ matrix.name }}" = x64 ]; then
             cp "target/$CARGO_BUILD_TARGET/release/sensor_test.exe" files/
           fi
@@ -69,7 +68,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: auspex-${{ matrix.name }}
+          name: zervitor-${{ matrix.name }}
           path: files/*.exe
           if-no-files-found: error
           retention-days: 14

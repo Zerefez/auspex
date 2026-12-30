@@ -1,6 +1,6 @@
 # Guide
 
-Everything Auspex does, in detail. The short version is in the [readme](../README.md).
+Everything Zervitor does, in detail. The short version is in the [readme](../README.md).
 
 ## What it reads
 
@@ -16,7 +16,7 @@ Everything Auspex does, in detail. The short version is in the [readme](../READM
 
 HWiNFO and Fan Control are not needed.
 
-PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Auspex doesn't offer to install it, and the title says "No CPU temperature". What Windows calls thermal zones is left out, since they can be any place inside the PC. The 32-bit version only runs on 32-bit Windows, because a 64-bit Windows would hide from it what starts with Windows.
+PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Zervitor doesn't offer to install it, and the title says "No CPU temperature". What Windows calls thermal zones is left out, since they can be any place inside the PC. The 32-bit version only runs on 32-bit Windows, because a 64-bit Windows would hide from it what starts with Windows.
 
 ## Controls
 
@@ -52,11 +52,11 @@ Good to know:
 
 - A paused program can't do anything: no notifications, no sync, no downloads, no hotkeys. Pick **Close** or **Keep** for chat and mail if you want to hear from them.
 - **Pause** takes effect as soon as the mouse and the keyboard rest for a moment and nothing is full screen, even if the program is busy. Later, when you have used the program again, it also waits until the program has nothing to do.
-- Each time Auspex pauses a program, it moves the mouse one pixel and back, to see that the mouse and the keyboard don't wait for that program. While something is full screen or nobody is at the PC, it does that later.
+- Each time Zervitor pauses a program, it moves the mouse one pixel and back, to see that the mouse and the keyboard don't wait for that program. While something is full screen or nobody is at the PC, it does that later.
 - A program that is on the screen, plays sound, runs commands or is needed by another one is not paused until it is done, and can't be closed here.
 - Closing gives back all of the RAM. Pausing gives back about two thirds of it, since Windows keeps a compressed copy to wake the program quickly.
-- If Auspex ends for any reason, Windows wakes everything that is paused.
-- If a closed program runs again, the page says what started it. Auspex doesn't fight it.
+- If Zervitor ends for any reason, Windows wakes everything that is paused.
+- If a closed program runs again, the page says what started it. Zervitor doesn't fight it.
 - Left alone and not listed: Windows itself, security and cheat protection, drivers and hardware tools, everything that serves sound, mouse or keyboard, and whatever runs as administrator or as a service. The list is in `features/programs/rules.rs`.
 - Programs that show files from elsewhere, such as Google Drive, can only be closed. File Explorer would hang while they are paused.
 - Don't pause an online game. It loses its connection, and its cheat protection may take the pause for cheating.
@@ -72,4 +72,4 @@ Good to know:
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.
 - A failed reading shows as a dash, never as an old or made-up number.
 - **Start with Windows** runs a copy in Program Files, where only an administrator can change it. The **Update** button updates that copy too, always with the version for your kind of Windows. A copy from Scoop, Chocolatey or winget shows the command for a newer version instead, since these check their files. That command doesn't reach the copy in Program Files, which has its own **Update** button. After building a version yourself, turn the option off and on again.
-- **Uninstall** removes this copy, the task that starts it, the settings, what you picked for programs, and the program itself. It switches on again whatever starts the programs you closed, but doesn't open them. `scoop uninstall auspex` and `choco uninstall auspex` do the same through `auspex.exe --uninstall`. It always needs administrator rights. What another user of the PC picked stays, and so does PawnIO. For a copy from winget, run `winget uninstall auspex` afterwards.
+- **Uninstall** removes this copy, the task that starts it, the settings, what you picked for programs, and the program itself. It switches on again whatever starts the programs you closed, but doesn't open them. `scoop uninstall zervitor` and `choco uninstall zervitor` do the same through `zervitor.exe --uninstall`. It always needs administrator rights. What another user of the PC picked stays, and so does PawnIO. For a copy from winget, run `winget uninstall zervitor` afterwards.

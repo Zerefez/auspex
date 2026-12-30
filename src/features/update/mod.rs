@@ -24,22 +24,22 @@ impl Manager {
     /// What to type for a newer version.
     pub fn command(self) -> &'static str {
         match self {
-            Manager::Scoop => "scoop update auspex",
-            Manager::Chocolatey => "choco upgrade auspex",
-            Manager::Winget => "winget upgrade auspex",
+            Manager::Scoop => "scoop update zervitor",
+            Manager::Chocolatey => "choco upgrade zervitor",
+            Manager::Winget => "winget upgrade zervitor",
         }
     }
 
     /// What to type to remove the program.
     pub fn uninstall(self) -> &'static str {
         match self {
-            Manager::Scoop => "scoop uninstall auspex",
-            Manager::Chocolatey => "choco uninstall auspex",
-            Manager::Winget => "winget uninstall auspex",
+            Manager::Scoop => "scoop uninstall zervitor",
+            Manager::Chocolatey => "choco uninstall zervitor",
+            Manager::Winget => "winget uninstall zervitor",
         }
     }
 
-    /// Whether it has Auspex take back its changes before it removes the program.
+    /// Whether it has Zervitor take back its changes before it removes the program.
     pub fn uninstalls_all(self) -> bool {
         match self {
             Manager::Scoop | Manager::Chocolatey => true,

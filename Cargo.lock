@@ -43,16 +43,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
-name = "auspex"
-version = "0.5.1"
-dependencies = [
- "ab_glyph",
- "embed-resource",
- "tiny-skia",
- "windows-sys",
-]
-
-[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -438,6 +428,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
+ "windows-sys",
+]
+
+[[package]]
+name = "zervitor"
+version = "0.5.1"
+dependencies = [
+ "ab_glyph",
+ "embed-resource",
+ "tiny-skia",
  "windows-sys",
 ]
 

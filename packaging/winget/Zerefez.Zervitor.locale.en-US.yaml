@@ -1,20 +1,20 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
-PackageIdentifier: Zerefez.Auspex
+PackageIdentifier: Zerefez.Zervitor
 PackageVersion: @VERSION@
 PackageLocale: en-US
 Publisher: Zerefez
 PublisherUrl: https://github.com/Zerefez
-PublisherSupportUrl: https://github.com/Zerefez/auspex/issues
-PackageName: Auspex
-PackageUrl: https://github.com/Zerefez/auspex
+PublisherSupportUrl: https://github.com/Zerefez/zervitor/issues
+PackageName: Zervitor
+PackageUrl: https://github.com/Zerefez/zervitor
 License: MIT
-LicenseUrl: https://github.com/Zerefez/auspex/blob/main/LICENSE
+LicenseUrl: https://github.com/Zerefez/zervitor/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Zerefez
 ShortDescription: A small system monitor that hides in the screen edge
 Description: >-
   Shows the temperatures, load, fans, RAM and power of the PC at the screen edge, and pauses or closes programs that
   are not needed right now.
-Moniker: auspex
+Moniker: zervitor
 Tags:
 - cpu-temperature
 - fan-speed
@@ -22,9 +22,9 @@ Tags:
 - hardware-monitor
 - ram
 - system-monitor
-ReleaseNotesUrl: https://github.com/Zerefez/auspex/releases/tag/v@VERSION@
+ReleaseNotesUrl: https://github.com/Zerefez/zervitor/releases/tag/v@VERSION@
 InstallationNotes: >-
-  Type auspex in a new terminal to start it. Quit it before you upgrade it. Before you uninstall it, click Uninstall in
+  Type zervitor in a new terminal to start it. Quit it before you upgrade it. Before you uninstall it, click Uninstall in
   its settings, which takes back what it changed.
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0

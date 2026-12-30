@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>zervitor</id>
+    <version>@VERSION@</version>
+    <title>Zervitor</title>
+    <authors>Zerefez</authors>
+    <owners>Zerefez</owners>
+    <projectUrl>https://github.com/Zerefez/zervitor</projectUrl>
+    <packageSourceUrl>https://github.com/Zerefez/zervitor/tree/main/packaging/chocolatey</packageSourceUrl>
+    <docsUrl>https://github.com/Zerefez/zervitor/blob/main/docs/guide.md</docsUrl>
+    <bugTrackerUrl>https://github.com/Zerefez/zervitor/issues</bugTrackerUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/Zerefez/zervitor@v@VERSION@/packaging/chocolatey/icon.png</iconUrl>
+    <licenseUrl>https://github.com/Zerefez/zervitor/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <copyright>Copyright (c) 2026 Zerefez</copyright>
+    <tags>system-monitor hardware-monitor cpu-temperature gpu fan-speed ram widget foss</tags>
+    <summary>A small system monitor that hides in the screen edge</summary>
+    <description><![CDATA[Zervitor shows the temperatures, load, fans, RAM and power of the PC at the screen edge, and stays out of the way until you need it. It also pauses or closes programs that you don't need right now.
+
+## Good to know
+
+- Start **Zervitor** from the Start menu. It asks for administrator rights, since Windows gives the sensors to nobody else.
+- For the CPU temperature and the fans, it needs the free driver PawnIO, and offers to install it at the first start.
+- On ARM and on 32-bit Windows there is no CPU temperature, CPU fan or pump.
+- Pausing programs needs Windows 11.
+- An upgrade closes Zervitor. Start it again afterwards. **Start with Windows** runs a copy of its own, so click **Update** in its settings too.
+- Uninstalling also removes the settings, and lets the programs that you closed start with Windows again. PawnIO stays, since other tools may use it.]]></description>
+    <releaseNotes>https://github.com/Zerefez/zervitor/releases/tag/v@VERSION@</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\*.ps1" target="tools" />
+  </files>
+</package>

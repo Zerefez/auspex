@@ -1,6 +1,6 @@
 //! When a paused program has to wake up, and when it may be paused again.
 //!
-//! A paused program can't notice that the user wants it, so Auspex has to. When in doubt it
+//! A paused program can't notice that the user wants it, so Zervitor has to. When in doubt it
 //! wakes everything for a moment, since that costs little and nobody has to wait.
 
 use super::Use;

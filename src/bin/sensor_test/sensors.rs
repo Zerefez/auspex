@@ -1,9 +1,9 @@
-use auspex::features::cpu::{Clocks, CpuSensor};
-use auspex::features::fans::{FanChip, FanMonitor};
-use auspex::features::format::number;
-use auspex::features::gpu::{Ask, GpuReading, GpuSensor, Kind};
-use auspex::features::memory::read_memory;
-use auspex::platform::registry;
+use zervitor::features::cpu::{Clocks, CpuSensor};
+use zervitor::features::fans::{FanChip, FanMonitor};
+use zervitor::features::format::number;
+use zervitor::features::gpu::{Ask, GpuReading, GpuSensor, Kind};
+use zervitor::features::memory::read_memory;
+use zervitor::platform::registry;
 
 /// The same sensors the widget uses.
 pub struct Sensors {

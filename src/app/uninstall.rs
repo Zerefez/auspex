@@ -1,4 +1,4 @@
-//! Takes back what Auspex changed on this PC, and removes it.
+//! Takes back what Zervitor changed on this PC, and removes it.
 //!
 //! The widget starts this program once more for that, and ends. Nothing can then change a
 //! file again, and Windows has woken every paused program. Scoop and Chocolatey start it the
@@ -18,17 +18,17 @@ use std::time::Duration;
 /// How to start this program to uninstall it.
 pub const ARGUMENT: &str = "--uninstall";
 
-/// What Auspex may have put into its folder in Program Files, besides the user's choices.
-const OWN_FILES: [&str; 5] = ["auspex.exe", "auspex.new", "auspex.old", "update.exe", "PawnIO_setup.exe"];
+/// What Zervitor may have put into its folder in Program Files, besides the user's choices.
+const OWN_FILES: [&str; 5] = ["zervitor.exe", "zervitor.new", "zervitor.old", "update.exe", "PawnIO_setup.exe"];
 
 pub fn is_asked_for() -> bool {
     std::env::args_os().nth(1).is_some_and(|argument| argument == ARGUMENT)
 }
 
 /// `say` tells the user what is left to do, and waits until that is read. A tool
-/// that uninstalls all of Auspex talks to the user itself.
+/// that uninstalls all of Zervitor talks to the user itself.
 pub fn run(say: impl FnOnce(&str)) -> Result<()> {
-    // Keeps Auspex from being started in the meantime.
+    // Keeps Zervitor from being started in the meantime.
     let _only_copy = quit_other()?;
     programs::start_all_with_windows(files::programs());
     if startup::is_enabled() {
@@ -57,7 +57,7 @@ fn quit_other() -> Result<Handle> {
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-    Err(Error::other("Auspex is still running. Quit it, then try again."))
+    Err(Error::other("Zervitor is still running. Quit it, then try again."))
 }
 
 /// Everything but this program itself. Folders only go once they are empty: another user of
@@ -98,12 +98,12 @@ fn remove(file: &Path) -> Result<()> {
 fn remove_after_end(program: &Path, folder: &Path) -> Result<()> {
     const NO_WINDOW: u32 = 0x0800_0000;
     /// Tries once a second, for a minute. `ping` is how to wait there.
-    const COMMANDS: &str = r#"/d /v:on /c for /l %i in (1,1,60) do if exist "!AUSPEX!" (del /f /q "!AUSPEX!" & ping -n 2 127.0.0.1) else (rd "!AUSPEX_FOLDER!" & exit)"#;
+    const COMMANDS: &str = r#"/d /v:on /c for /l %i in (1,1,60) do if exist "!ZERVITOR!" (del /f /q "!ZERVITOR!" & ping -n 2 127.0.0.1) else (rd "!ZERVITOR_FOLDER!" & exit)"#;
     let system = paths::system_folder();
     Command::new(system.join("cmd.exe"))
         .raw_arg(COMMANDS)
-        .env("AUSPEX", program)
-        .env("AUSPEX_FOLDER", folder)
+        .env("ZERVITOR", program)
+        .env("ZERVITOR_FOLDER", folder)
         // The folder that it runs in can't be deleted.
         .current_dir(system)
         .stdin(Stdio::null())
@@ -115,7 +115,7 @@ fn remove_after_end(program: &Path, folder: &Path) -> Result<()> {
 }
 
 fn goodbye(manager: Option<Manager>, was_copy: bool) -> String {
-    let mut lines = vec!["Auspex is uninstalled.".to_string()];
+    let mut lines = vec!["Zervitor is uninstalled.".to_string()];
     if let Some(manager) = manager {
         lines.push(format!("To remove the program itself too, type:\n{}", manager.uninstall()));
     } else if was_copy {
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn a_program_goes_after_its_end_whatever_its_name() {
-        let folder = std::env::temp_dir().join(format!("auspex 100%PATH% & (!a!) ^ {}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("zervitor 100%PATH% & (!a!) ^ {}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let (program, other) = (folder.join("one & two.exe"), folder.join("other.txt"));
         std::fs::write(&program, "").unwrap();
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn what_is_gone_is_fine_and_what_is_in_use_is_not() {
-        let file = std::env::temp_dir().join(format!("auspex-remove-{}", std::process::id()));
+        let file = std::env::temp_dir().join(format!("zervitor-remove-{}", std::process::id()));
         remove(&file).unwrap();
         std::fs::create_dir(&file).unwrap();
         assert!(remove(&file).is_err(), "a folder is not a file");

@@ -139,7 +139,7 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
     background(&mut c, about, size::PANEL_WIDTH, ABOUT_HEIGHT, Tone::Cool);
     let [update_row, restart_row, uninstall_row] = about_rows(snapshot);
     let (line, button) = update_text(style.update);
-    about_row(&mut c, update_row, &format!("Auspex {}", Version::current()), &line);
+    about_row(&mut c, update_row, &format!("Zervitor {}", Version::current()), &line);
     if let Some((name, push)) = button {
         push_button(&mut c, RIGHT, update_row, name, push);
     }

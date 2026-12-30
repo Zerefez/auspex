@@ -94,8 +94,8 @@ pub fn wait_until_shared() -> Result<(), String> {
 
 #[cfg(windows)]
 fn copy_shared_memory() -> Result<Vec<u8>, String> {
-    use auspex::platform::{wide, BusLock, Handle};
     use windows_sys::Win32::System::Memory::*;
+    use zervitor::platform::{wide, BusLock, Handle};
 
     let missing = || "HWiNFO's shared data was not found".to_string();
     let name = wide(r"Global\HWiNFO_SENS_SM2");

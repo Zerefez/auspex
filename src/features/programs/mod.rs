@@ -56,7 +56,7 @@ pub struct Part {
     pub path: Option<String>,
     pub description: String,
     pub maker: String,
-    /// It is Auspex.
+    /// It is Zervitor.
     pub is_own: bool,
     pub privileged: bool,
     pub critical: bool,

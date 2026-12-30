@@ -1,6 +1,6 @@
 //! Draws app.ico again after a change to the mark: cargo run --example icon
 
-use auspex::design_system::mark;
+use zervitor::design_system::mark;
 
 const SIZES: [u32; 9] = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const HEADER: usize = 6;

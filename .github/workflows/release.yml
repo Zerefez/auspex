@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: auspex-*
+          pattern: zervitor-*
           merge-multiple: true
           path: files
       - uses: actions/attest@v4
@@ -56,8 +56,8 @@ jobs:
           sha256sum *.exe > SHA256SUMS.txt
           bash ../packaging/make.sh "${GITHUB_REF_NAME#v}" SHA256SUMS.txt packages
           cp ../LICENSE ../THIRD-PARTY-LICENSES.txt .
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Auspex $GITHUB_REF_NAME" \
-            *.exe packages/auspex.json SHA256SUMS.txt LICENSE THIRD-PARTY-LICENSES.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Zervitor $GITHUB_REF_NAME" \
+            *.exe packages/zervitor.json SHA256SUMS.txt LICENSE THIRD-PARTY-LICENSES.txt
 
   bucket:
     name: Update the Scoop bucket
@@ -74,8 +74,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$GITHUB_REF_NAME" --pattern auspex.json --dir bucket --clobber
-          git add bucket/auspex.json
+          gh release download "$GITHUB_REF_NAME" --pattern zervitor.json --dir bucket --clobber
+          git add bucket/zervitor.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

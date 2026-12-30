@@ -4,11 +4,11 @@ Bug reports, ideas and code are welcome.
 
 ## A reading is missing or wrong
 
-Open an [issue](https://github.com/Zerefez/auspex/issues) with:
+Open an [issue](https://github.com/Zerefez/zervitor/issues) with:
 
 - your processor, graphics card and motherboard
 - your Windows version
-- what Auspex shows, and what you expected
+- what Zervitor shows, and what you expected
 
 If you have HWiNFO, add `report.txt` from `sensor_test.exe`. [Check the accuracy](docs/development.md#check-the-accuracy) says how. Have a look at the file before you post it, since everybody can read it here.
 
@@ -28,7 +28,7 @@ cargo test --locked
 
 - Each layer may only use the ones below it. They are listed under [Structure](docs/development.md#structure).
 - To see a change in the look, run `cargo run --example preview -- <folder>`. It saves every state as a picture.
-- Auspex only reads the hardware. Changes that write clocks, voltages, limits or fan speeds don't fit.
+- Zervitor only reads the hardware. Changes that write clocks, voltages, limits or fan speeds don't fit.
 - No program is paused or closed unless the user picked that for it.
 
 ## Write the commit message

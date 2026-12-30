@@ -1,11 +1,11 @@
 [package]
-name = "auspex"
+name = "zervitor"
 version = "0.5.1"
 edition = "2021"
 description = "A small system monitor that hides in the screen edge"
 license = "MIT"
-repository = "https://github.com/Zerefez/auspex"
-default-run = "auspex"
+repository = "https://github.com/Zerefez/zervitor"
+default-run = "zervitor"
 publish = false
 
 [dependencies]
