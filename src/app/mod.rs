@@ -15,6 +15,8 @@ mod state;
 #[cfg(windows)]
 mod surface;
 #[cfg(windows)]
+mod takeover;
+#[cfg(windows)]
 mod uninstall;
 #[cfg(windows)]
 mod window;

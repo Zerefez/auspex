@@ -28,6 +28,20 @@ pub fn disable() -> Result<()> {
     tasks::run(&["/Delete", "/F", "/TN", TASK])
 }
 
+/// Starts at sign-in in place of another program, if this task starts that one.
+pub fn replace(task: &str, program: &Path) -> Result<()> {
+    if !tasks::plans().iter().any(|(name, plan)| is_for(name, plan, task, program)) {
+        return Ok(());
+    }
+    enable()?;
+    tasks::run(&["/Delete", "/F", "/TN", task])
+}
+
+fn is_for(name: &str, plan: &str, task: &str, program: &Path) -> bool {
+    let command = format!("<Command>{}</Command>", escape(&program.to_string_lossy()));
+    name.strip_prefix('\\') == Some(task) && plan.to_lowercase().contains(&command.to_lowercase())
+}
+
 fn install() -> Result<PathBuf> {
     let folder = paths::own_folder().ok_or(Error::other("no Program Files folder"))?;
     let target = folder.join("zervitor.exe");
@@ -65,4 +79,18 @@ fn task_plan(program: &Path) -> String {
 
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_task_belongs_to_the_program_that_it_starts() {
+        let program = Path::new(r"C:\Program Files\this & that\one.exe");
+        let plan = task_plan(program);
+        assert!(is_for(r"\one", &plan, "one", Path::new(r"c:\program files\This & That\one.exe")));
+        assert!(!is_for(r"\folder\one", &plan, "one", program));
+        assert!(!is_for(r"\one", &plan, "one", Path::new(r"C:\Other\one.exe")));
+    }
 }

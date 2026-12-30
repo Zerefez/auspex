@@ -1,7 +1,7 @@
 use super::controller::Controller;
 use super::sampler::Sampler;
 use super::state::Action;
-use super::{files, uninstall};
+use super::{files, takeover, uninstall};
 use crate::features::cpu;
 use crate::features::programs::Programs;
 use crate::features::tray::{self, Choice, TrayIcon};
@@ -48,6 +48,9 @@ const SETTING_FAILED: &str = "Could not change this setting.";
 const RESTART_FAILED: &str = "Could not start Zervitor again.";
 const UNINSTALL_FAILED: &str = "Could not uninstall Zervitor completely.";
 const DRIVER_FAILED: &str = "Could not finish installing PawnIO. You can also get it from https://pawnio.eu.";
+
+const TAKEOVER_FAILED: &str = "Could not take over from Auspex, the earlier name of Zervitor.";
+const START_NOT_TAKEN: &str = "Zervitor does not start with Windows yet. You can turn that on in its settings.";
 
 const UPDATE_FAILED: &str = "Could not update Zervitor.";
 
@@ -110,6 +113,11 @@ pub fn run() {
         unsafe { PostMessageW(FindWindowW(wide(NAME).as_ptr(), null()), ASKED_TO_OPEN, 0, 0) };
         return;
     };
+    if let Err(why) = takeover::take_files() {
+        // Going on would begin with empty settings, and forget the programs that were closed.
+        return report(null_mut(), TAKEOVER_FAILED, Some(Err(why)));
+    }
+    report(null_mut(), START_NOT_TAKEN, Some(takeover::take_start()));
     update::tidy_up();
     process::take_usual_priority();
     process::hear_of_shutdown_first();

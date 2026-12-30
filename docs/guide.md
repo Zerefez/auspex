@@ -62,6 +62,12 @@ Good to know:
 - Don't pause an online game. It loses its connection, and its cheat protection may take the pause for cheating.
 - Pausing needs Windows 11. Before that, only **Keep** and **Close** work.
 
+## Coming from Auspex
+
+Up to version 0.5.1, Zervitor was called Auspex. Start Zervitor once, and it closes Auspex and takes over your settings, the programs you closed or paused, and **Start with Windows**. Don't uninstall Auspex first: that lets the programs you closed start with Windows again, and Zervitor could not know about them.
+
+If you got Auspex from Scoop, run `scoop uninstall auspex` afterwards. Auspex can't update itself to Zervitor, so get it from the [latest release](https://github.com/Zerefez/zervitor/releases/latest).
+
 ## Safety
 
 - It only reads the hardware. It never changes clocks, voltages, limits or fan speeds. On some Nuvoton chips it clears one lock bit that hides the fan readings, as HWiNFO does.

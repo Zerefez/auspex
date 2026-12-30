@@ -19,6 +19,7 @@ pub enum Limits {
 #[rustfmt::skip]
 const LEFT_ALONE: &[&str] = &[
     "zervitor",
+    "auspex",
     // Security
     "defender", "malwarebytes", "bitdefender", "kaspersky", "eset", "avast", "avg", "avira", "norton", "mcafee",
     "sophos", "crowdstrike", "sentinelone", "trend micro", "f secure", "webroot", "glasswire", "simplewall",
@@ -177,6 +178,7 @@ mod tests {
             (r"c:\program files\soundswitch\soundswitch.exe", "SoundSwitch"),
             (r"c:\program files\some vpn\client.exe", ""),
             (r"d:\steamapps\common\wallpaper_engine\wallpaper64.exe", ""),
+            (r"c:\tools\auspex.exe", ""),
             (r"c:\tools\zervitor.exe", ""),
             (r"c:\tools\zervitor-arm64.exe", ""),
         ] {

@@ -29,7 +29,7 @@ pub fn is_asked_for() -> bool {
 /// that uninstalls all of Zervitor talks to the user itself.
 pub fn run(say: impl FnOnce(&str)) -> Result<()> {
     // Keeps Zervitor from being started in the meantime.
-    let _only_copy = quit_other()?;
+    let _only_copy = quit_other(NAME, "Zervitor")?;
     programs::start_all_with_windows(files::programs());
     if startup::is_enabled() {
         startup::disable()?;
@@ -49,15 +49,15 @@ pub fn run(say: impl FnOnce(&str)) -> Result<()> {
 }
 
 /// Waits until no other copy runs, and holds the name so that none can start.
-fn quit_other() -> Result<Handle> {
-    windows::close(NAME);
+pub fn quit_other(name: &str, title: &str) -> Result<Handle> {
+    windows::close(name);
     for _ in 0..40 {
-        if let Some(only_copy) = process::claim_name(NAME) {
+        if let Some(only_copy) = process::claim_name(name) {
             return Ok(only_copy);
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-    Err(Error::other("Zervitor is still running. Quit it, then try again."))
+    Err(Error::other(format!("{title} is still running. Quit it, then try again.")))
 }
 
 /// Everything but this program itself. Folders only go once they are empty: another user of
@@ -74,13 +74,13 @@ fn remove_files(program: &Path, folder: &Path) -> Result<()> {
     Ok(())
 }
 
-fn is_same(one: &Path, other: &Path) -> bool {
+pub fn is_same(one: &Path, other: &Path) -> bool {
     let real = |path: &Path| -> Option<PathBuf> { std::fs::canonicalize(path).ok() };
     real(one).is_some_and(|one| Some(one) == real(other))
 }
 
 /// A program that has just ended can hold on to its file for a moment.
-fn remove(file: &Path) -> Result<()> {
+pub fn remove(file: &Path) -> Result<()> {
     let mut tries = 0;
     loop {
         match std::fs::remove_file(file) {
