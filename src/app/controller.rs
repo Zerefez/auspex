@@ -11,7 +11,7 @@ use super::state::{Action, State};
 use crate::design_system::tokens::size;
 #[cfg(target_os = "linux")]
 use crate::design_system::Theme;
-use crate::design_system::{Side, Zoom};
+use crate::design_system::{Canvas, Side, Zoom};
 use crate::features::programs::{Command, Programs};
 use crate::features::tray::{Checked, Choice};
 use crate::features::update::{Status, Updater};
@@ -207,6 +207,7 @@ impl Controller {
             self.held_top = None;
             self.draw();
             self.stage.show(self.spot());
+            Canvas::forget_letters();
             process::trim_memory();
         } else {
             self.draw();

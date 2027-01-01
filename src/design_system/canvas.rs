@@ -104,12 +104,16 @@ impl Canvas {
 
     /// Draws text on the baseline `y` and returns where it ends.
     pub fn text(&mut self, x: f32, y: f32, text: &str, style: TextStyle, c: Color) -> f32 {
-        let baseline = (y * self.scale).round();
-        let end = fonts::layout(text, style, self.scale, x * self.scale, baseline, |glyph| {
-            let corner = glyph.px_bounds().min;
-            glyph.draw(|gx, gy, cover| self.blend(corner.x as i32 + gx as i32, corner.y as i32 + gy as i32, c, cover));
-        });
-        end / self.scale
+        let scale = self.scale;
+        let baseline = (y * scale).round() as i32;
+        let draw = |x, y, cover| self.blend(x, y, c, cover);
+        let end = fonts::layout(text, style, scale, x * scale, baseline, draw);
+        end / scale
+    }
+
+    /// Frees the memory that makes the next text cheaper.
+    pub fn forget_letters() {
+        fonts::forget_stamps();
     }
 
     pub fn text_right(&mut self, right: f32, y: f32, text: &str, style: TextStyle, c: Color) {
@@ -257,6 +261,24 @@ mod tests {
         assert!(cut.starts_with("A name") && cut.ends_with("...") && !cut.ends_with(" ..."), "{cut}");
         assert!(Canvas::text_width(&cut, BODY) <= 100.0);
         assert!(Canvas::can_draw("Tool (x64) - 2nd") && !Canvas::can_draw("聊天") && !Canvas::can_draw("Tool®"));
+    }
+
+    #[test]
+    fn remembered_letters_look_the_same() {
+        use crate::design_system::tokens::text::BODY;
+        let draw = |x: f32| {
+            let mut c = Canvas::new(80.0, 30.0, 1.35, Theme::Dark);
+            c.text(x, 20.0, "57.6 %", BODY, Color(0xFF, 0xFF, 0xFF));
+            c.into_pixels()
+        };
+        Canvas::forget_letters();
+        // One pixel further is the same place between two pixels, and a third of one is not.
+        let places = [0.0, 1.0 / 1.35, 0.25];
+        let first = places.map(draw);
+        assert!(first == places.map(draw));
+        Canvas::forget_letters();
+        assert!(first == places.map(draw));
+        assert!(first[0] != first[2]);
     }
 
     #[test]
