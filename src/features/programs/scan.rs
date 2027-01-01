@@ -14,6 +14,7 @@ pub struct Scanner {
     traits: HashMap<Identity, Option<Traits>>,
     files: HashMap<String, FileInfo>,
     last: Option<Last>,
+    sound: sound::Listener,
     /// The names under which programs told Windows that they show files from elsewhere.
     pub synced: Vec<String>,
 }
@@ -60,7 +61,7 @@ impl Scanner {
         let own = std::process::id();
         let session = all.iter().find(|process| process.id.number == own).map(|process| process.session);
         let windows = WithWindows::look();
-        let with_sound = sound::active();
+        let with_sound = self.sound.active();
         let clipboard = windows::clipboard_owner();
 
         self.synced = synced_names();
