@@ -159,7 +159,8 @@ impl Sensors {
     fn look_for_driver(&mut self) {
         if !self.has_driver && driver::is_installed() {
             self.has_driver = true;
-            self.tries_left = TRIES_AFTER_INSTALL;
+            // A permission needs no new start, which would only forget the readings so far.
+            self.tries_left = if driver::IS_NEEDED { TRIES_AFTER_INSTALL } else { 0 };
         }
         if self.tries_left > 0 {
             self.tries_left -= 1;
