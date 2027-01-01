@@ -72,3 +72,33 @@ jobs:
           path: files/*.exe
           if-no-files-found: error
           retention-days: 14
+
+  linux:
+    name: Check and build (Linux)
+    # An older one, because a program doesn't start where the C library is older than here.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy
+          rustup default "$RUST_VERSION"
+
+      - name: Lints
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      # Not called "zervitor-...", because everything of that name goes into the release.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-x64
+          path: target/release/zervitor
+          if-no-files-found: error
+          retention-days: 14

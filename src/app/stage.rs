@@ -1,16 +1,15 @@
 use super::placement::{Area, Placement, Spot};
 use super::surface::Surface;
-use crate::platform::screen::{self, Screen};
+use crate::platform::screen::Screen;
+use crate::platform::{Host, Part};
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
-use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
 
 const SLIDE: Duration = Duration::from_millis(200);
 
 /// Puts pictures on the screen and moves them. Knows nothing about what they show.
 pub struct Stage {
-    window: HWND,
+    host: Host,
     screen: Screen,
     surface: Option<Surface>,
     /// Rows at the top and bottom of the picture with the curves into the screen edge.
@@ -19,8 +18,8 @@ pub struct Stage {
 }
 
 impl Stage {
-    pub fn new(window: HWND) -> Self {
-        Stage { window, screen: Screen::main(), surface: None, flare: 0, visible: false }
+    pub fn new(host: Host) -> Self {
+        Stage { screen: host.screen(), host, surface: None, flare: 0, visible: false }
     }
 
     pub fn scale(&self) -> f32 {
@@ -50,14 +49,14 @@ impl Stage {
 
     /// Forgets the screen's size and the picture made for it.
     pub fn reset(&mut self) {
-        self.screen = Screen::main();
+        self.screen = self.host.screen();
         self.surface = None;
     }
 
     pub fn set_visible(&mut self, visible: bool) {
         if visible != self.visible {
             self.visible = visible;
-            unsafe { ShowWindow(self.window, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
+            self.host.set_visible(visible);
         }
     }
 
@@ -79,13 +78,18 @@ impl Stage {
 
     fn show_part(&self, spot: Spot, width: i32) {
         if let Some(surface) = &self.surface {
-            surface.show(self.window, self.area().place(spot, surface.size(), width), width);
+            self.put(surface, spot, self.area().place(spot, surface.size(), width), width);
         }
+    }
+
+    fn put(&self, surface: &Surface, spot: Spot, at: Placement, width: i32) {
+        let whole_x = self.area().place(spot, surface.size(), surface.size().0).x;
+        self.host.show(surface.bitmap(), Part { x: at.x, y: at.y, first: at.picture_x, width, whole_x });
     }
 
     /// Slides the picture between two visible widths, fast at first and then slower.
     pub fn slide(&self, spot: Spot, from: i32, to: i32) {
-        let length = if screen::wants_animation() { SLIDE } else { Duration::ZERO };
+        let length = if self.host.wants_animation() { SLIDE } else { Duration::ZERO };
         let (width, height) = self.surface.as_ref().map_or((0, 0), Surface::size);
         let mut frame = Surface::new(width, height).filter(|_| !length.is_zero());
         let start = Instant::now();
@@ -96,9 +100,9 @@ impl Stage {
             if let (Some(frame), Some(whole)) = (&mut frame, &self.surface) {
                 frame.fill_with_slide(whole, spot.side, self.flare, visible);
                 let place = self.area().place(spot, (width, height), visible);
-                frame.show(self.window, Placement { picture_x: 0, ..place }, visible);
+                self.put(frame, spot, Placement { picture_x: 0, ..place }, visible);
             }
-            screen::next_frame();
+            self.host.next_frame();
         }
         self.show_part(spot, to);
     }

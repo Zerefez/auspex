@@ -2,7 +2,8 @@
 
 use super::registers::*;
 use super::windows::WindowsCpu;
-use crate::platform::{thread, BusLock, PawnIo};
+use super::{mean, Clocks, HIGHEST_MEGAHERTZ};
+use crate::platform::{registry, thread, BusLock, PawnIo};
 use std::time::Instant;
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::System::Threading::GetSystemTimes;
@@ -29,17 +30,6 @@ mod intel {
     pub const PACKAGE_TEMPERATURE: u64 = 0x1B1;
     pub const POWER_UNIT: u64 = 0x606;
     pub const PACKAGE_ENERGY: u64 = 0x611;
-}
-
-/// Anything above is a mistake.
-pub const HIGHEST_MEGAHERTZ: f64 = 8000.0;
-
-/// In MHz. `effective` counts sleeping cores as zero.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Clocks {
-    pub average: Option<f64>,
-    pub fastest: Option<f64>,
-    pub effective: Option<f64>,
 }
 
 pub struct CpuSensor {
@@ -100,6 +90,10 @@ fn this_cpu() -> Result<Model, String> {
 /// Whether PawnIO would bring the temperature on this PC, and exact power and clocks.
 pub fn is_supported() -> bool {
     this_cpu().is_ok()
+}
+
+pub fn name() -> String {
+    registry::text(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString").unwrap_or_default()
 }
 
 impl Chip {
@@ -257,10 +251,6 @@ impl CpuSensor {
 fn megahertz_between(before: (Instant, u64), now: (Instant, u64)) -> Option<f64> {
     let megahertz = now.1.wrapping_sub(before.1) as f64 / (now.0 - before.0).as_secs_f64() / 1e6;
     (megahertz < HIGHEST_MEGAHERTZ).then_some(megahertz)
-}
-
-pub fn mean(values: &[f64]) -> Option<f64> {
-    (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
 }
 
 /// (idle, total) time of all processors, in steps of 100 ns.

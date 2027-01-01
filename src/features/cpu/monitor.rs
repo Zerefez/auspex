@@ -1,9 +1,8 @@
-use super::{CpuReading, CpuSensor};
+use super::{sensor, CpuReading, CpuSensor};
 use crate::design_system::Tone;
 use crate::features::format::product;
 use crate::features::history::History;
 use crate::features::limits::Limits;
-use crate::platform::registry;
 use std::time::Instant;
 
 /// Below where the chip starts to slow itself down.
@@ -23,7 +22,7 @@ impl CpuMonitor {
         let sensor = CpuSensor::open();
         let max = sensor.max_celsius();
         let limits = Limits { warm: max - WARM_BELOW, hot: max - HOT_BELOW };
-        CpuMonitor { sensor, name: name(), limits, history: History::default(), tone: Tone::Cool }
+        CpuMonitor { sensor, name: product(&sensor::name()), limits, history: History::default(), tone: Tone::Cool }
     }
 
     pub fn works(&self) -> bool {
@@ -45,9 +44,4 @@ impl CpuMonitor {
             tone: self.tone,
         }
     }
-}
-
-fn name() -> String {
-    let full = registry::text(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString");
-    product(&full.unwrap_or_default())
 }

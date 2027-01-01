@@ -7,16 +7,18 @@ Bug reports, ideas and code are welcome.
 Open an [issue](https://github.com/Zerefez/zervitor/issues) with:
 
 - your processor, graphics card and motherboard
-- your Windows version
+- your version of Windows, or your Linux distribution and desktop
 - what Zervitor shows, and what you expected
 
 If you have HWiNFO, add `report.txt` from `sensor_test.exe`. [Check the accuracy](docs/development.md#check-the-accuracy) says how. Have a look at the file before you post it, since everybody can read it here.
 
 Tested so far on a Ryzen desktop with an NVIDIA card. Reports from Intel processors, AMD and Intel graphics, and laptops help the most.
 
+On Linux, add what `cargo run --bin sensor_test` prints.
+
 ## Change the code
 
-You need Windows and Rust from https://rustup.rs with the C++ build tools. Before you open a pull request, run what GitHub runs too:
+You need Rust from https://rustup.rs, on Windows with the C++ build tools, on Linux with a C compiler. Before you open a pull request, run what GitHub runs too:
 
 ```
 cargo fmt --check
@@ -24,7 +26,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-`cargo test` needs a terminal with administrator rights, because the programs ask for them. Without them, set `__COMPAT_LAYER` to `RunAsInvoker` first.
+On Windows, `cargo test` needs a terminal with administrator rights, because the programs ask for them. Without them, set `__COMPAT_LAYER` to `RunAsInvoker` first.
 
 - Each layer may only use the ones below it. They are listed under [Structure](docs/development.md#structure).
 - To see a change in the look, run `cargo run --example preview -- <folder>`. It saves every state as a picture.

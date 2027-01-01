@@ -6,6 +6,7 @@ use crate::design_system::components::{
 };
 use crate::design_system::tokens::{size, text};
 use crate::design_system::{Canvas, Theme, Tone, Zoom};
+use crate::features::startup;
 use crate::features::update::{Status, Version};
 use tiny_skia::Pixmap;
 
@@ -59,6 +60,7 @@ fn update_text(update: Status) -> (String, Option<(&'static str, Push)>) {
     match update {
         Status::Unknown => (String::new(), check),
         Status::Managed(manager) => (format!("To update: {}", manager.command()), None),
+        Status::ByHand => ("github.com/Zerefez/zervitor".into(), None),
         Status::Checking => ("Looking for a newer version".into(), Some(("Checking", Push::Busy))),
         Status::CheckFailed => ("Could not look for updates".into(), check),
         Status::Latest => ("Up to date".into(), check),
@@ -70,7 +72,7 @@ fn update_text(update: Status) -> (String, Option<(&'static str, Push)>) {
 fn update_button(update: Status) -> Option<Button> {
     match update {
         Status::Ready(_) => Some(Button::Update),
-        Status::Managed(_) | Status::Checking | Status::Installing(_) => None,
+        Status::Managed(_) | Status::ByHand | Status::Checking | Status::Installing(_) => None,
         Status::Unknown | Status::CheckFailed | Status::Latest => Some(Button::CheckForUpdates),
     }
 }
@@ -125,7 +127,7 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
     header::draw_page(&mut c, "Settings", style);
 
     group(&mut c, GENERAL, group_height(3), "General", "");
-    label(&mut c, STARTUP_ROW, "Start with Windows");
+    label(&mut c, STARTUP_ROW, startup::NAME);
     switch(&mut c, RIGHT, STARTUP_ROW + ROW / 2.0, style.starts_with_windows, false);
     choices(&mut c, THEME_ROW, "Theme", &Theme::ALL, Theme::name, style.theme);
     choices(&mut c, ZOOM_ROW, "Size", &Zoom::ALL, Zoom::name, style.zoom);
@@ -220,6 +222,7 @@ mod tests {
             (Status::Managed(Manager::Scoop), None),
             (Status::Managed(Manager::Chocolatey), None),
             (Status::Managed(Manager::Winget), None),
+            (Status::ByHand, None),
             (Status::Checking, None),
             (Status::CheckFailed, Some(Button::CheckForUpdates)),
             (Status::Latest, Some(Button::CheckForUpdates)),

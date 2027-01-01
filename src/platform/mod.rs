@@ -7,6 +7,7 @@ pub mod download;
 pub mod file_info;
 mod handle;
 pub mod hash;
+mod host;
 pub mod input;
 mod library;
 pub mod link;
@@ -25,6 +26,7 @@ pub mod windows;
 
 pub use bus_lock::BusLock;
 pub use handle::Handle;
+pub use host::{Bitmap, Host, Part};
 pub use library::Library;
 pub use machine::Machine;
 pub use pawnio::PawnIo;

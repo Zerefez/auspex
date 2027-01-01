@@ -67,13 +67,11 @@ pub fn parse(memory: &[u8]) -> Result<Vec<Reading>, String> {
         .collect()
 }
 
-#[cfg(windows)]
 pub fn read() -> Result<Vec<Reading>, String> {
     parse(&copy_shared_memory()?)
 }
 
 /// Gives HWiNFO half a minute to start sharing.
-#[cfg(windows)]
 pub fn wait_until_shared() -> Result<(), String> {
     const TRIES: usize = 30;
     if let Err(why) = read() {
@@ -92,7 +90,6 @@ pub fn wait_until_shared() -> Result<(), String> {
     }
 }
 
-#[cfg(windows)]
 fn copy_shared_memory() -> Result<Vec<u8>, String> {
     use windows_sys::Win32::System::Memory::*;
     use zervitor::platform::{wide, BusLock, Handle};

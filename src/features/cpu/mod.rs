@@ -1,19 +1,32 @@
-#[cfg(windows)]
 mod monitor;
+#[cfg(windows)]
 mod registers;
 mod section;
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "sensor_linux.rs")]
 mod sensor;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(windows)]
 pub use monitor::CpuMonitor;
-#[cfg(windows)]
-pub use sensor::{is_supported, Clocks, CpuSensor};
+pub use sensor::{is_supported, CpuSensor};
 
 use crate::design_system::components::Sample;
 use crate::design_system::Tone;
+
+/// Anything above is a mistake.
+const HIGHEST_MEGAHERTZ: f64 = 8000.0;
+
+/// In MHz. `effective` counts sleeping cores as zero.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Clocks {
+    pub average: Option<f64>,
+    pub fastest: Option<f64>,
+    pub effective: Option<f64>,
+}
+
+fn mean(values: &[f64]) -> Option<f64> {
+    (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
+}
 
 #[derive(Clone, Default, PartialEq)]
 pub struct CpuReading {

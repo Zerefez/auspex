@@ -2,9 +2,17 @@
 //!
 //!     cargo run --example programs
 
+#[cfg(windows)]
 use std::time::{Duration, Instant};
+#[cfg(windows)]
 use zervitor::features::programs::{families, start_entries, Entry, Family, Limits, Part, Scanner};
 
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("Zervitor does not look after programs here yet.");
+}
+
+#[cfg(windows)]
 fn main() {
     let mut scanner = Scanner::default();
     let start = Instant::now();

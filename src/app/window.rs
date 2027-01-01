@@ -1,15 +1,17 @@
 use super::controller::Controller;
+use super::message::{Message, Tell};
 use super::sampler::Sampler;
-use super::state::Action;
+use super::state::{self, Action};
 use super::{files, takeover, uninstall};
 use crate::features::cpu;
 use crate::features::programs::Programs;
 use crate::features::tray::{self, Choice, TrayIcon};
 use crate::features::update;
-use crate::platform::{process, screen, wide, Machine};
+use crate::platform::{process, screen, wide, Host, Machine};
 use crate::widget::View;
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
+use std::sync::Arc;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::System::DataExchange::WM_DDE_INITIATE;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -23,11 +25,22 @@ pub const NAME: &str = "zervitor";
 const READING: u32 = WM_APP + 1;
 const TRAY: u32 = WM_APP + 2;
 const ASKED_TO_OPEN: u32 = WM_APP + 3;
-pub const DRIVER_DONE: u32 = WM_APP + 4;
-pub const RESTART: u32 = WM_APP + 5;
-pub const UPDATE_DONE: u32 = WM_APP + 6;
+const DRIVER_DONE: u32 = WM_APP + 4;
+const RESTART: u32 = WM_APP + 5;
+const UPDATE_DONE: u32 = WM_APP + 6;
 const PROGRAMS: u32 = WM_APP + 7;
-pub const UNINSTALL: u32 = WM_APP + 8;
+const UNINSTALL: u32 = WM_APP + 8;
+
+fn number(message: Message) -> u32 {
+    match message {
+        Message::Reading => READING,
+        Message::Programs => PROGRAMS,
+        Message::DriverDone => DRIVER_DONE,
+        Message::UpdateDone => UPDATE_DONE,
+        Message::Restart => RESTART,
+        Message::Uninstall => UNINSTALL,
+    }
+}
 
 /// What Windows and some programs tell everyone, one after the other. Each has to answer.
 const TOLD_TO_ALL: [u32; 10] = [
@@ -54,9 +67,9 @@ const START_NOT_TAKEN: &str = "Zervitor does not start with Windows yet. You can
 
 const UPDATE_FAILED: &str = "Could not update Zervitor.";
 
-/// Long enough that brushing past the edge, or using a scrollbar there, does nothing.
-const HOVER: (usize, u32) = (1, 120);
-const AWAY: (usize, u32) = (2, 600);
+/// The number of each timer, and its time in milliseconds.
+const HOVER: (usize, u32) = (1, state::HOVER.as_millis() as u32);
+const AWAY: (usize, u32) = (2, state::AWAY.as_millis() as u32);
 
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
@@ -123,15 +136,14 @@ pub fn run() {
     process::hear_of_shutdown_first();
     let window = create();
     let address = window as isize;
-    let tell_window = move |message| {
-        move || {
-            unsafe { PostMessageW(address as HWND, message, 0, 0) };
-        }
-    };
-    let sampler = Sampler::start(tell_window(READING));
-    let programs = Programs::start(files::programs(), tell_window(PROGRAMS));
+    let tell: Tell = Arc::new(move |message| {
+        unsafe { PostMessageW(address as HWND, number(message), 0, 0) };
+    });
+    let (on_reading, on_programs) = (tell.clone(), tell.clone());
+    let sampler = Sampler::start(move || on_reading(Message::Reading));
+    let programs = Programs::start(files::programs(), move || on_programs(Message::Programs));
     let app = App {
-        controller: Controller::new(window, sampler, programs),
+        controller: Controller::new(Host::new(window), tell, sampler, programs),
         tray: TrayIcon::new(window, TRAY, "Zervitor"),
         mouse_inside: false,
         taskbar_created: listen_to_others(window),
@@ -327,7 +339,7 @@ impl App {
             WM_TIMER => self.timer(window, w),
             WM_LBUTTONDOWN => {
                 unsafe { SetCapture(window) };
-                self.controller.press();
+                self.controller.press(screen::cursor().y);
             }
             WM_MOUSEWHEEL => self.controller.wheel((w >> 16) as i16 as i32),
             WM_DISPLAYCHANGE | WM_DPICHANGED => self.controller.screen_changed(),
@@ -344,7 +356,7 @@ impl App {
     }
 
     fn mouse_moved(&mut self, window: HWND) {
-        if self.controller.drag() || self.mouse_inside {
+        if self.controller.drag(screen::cursor().y) || self.mouse_inside {
             return;
         }
         self.mouse_inside = true;

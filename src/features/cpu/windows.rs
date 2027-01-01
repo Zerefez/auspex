@@ -3,7 +3,7 @@
 //! It has no temperature worth showing: what some PCs report as a thermal zone can be any
 //! place inside, and on some it never changes.
 
-use super::sensor::{mean, Clocks, HIGHEST_MEGAHERTZ};
+use super::{mean, Clocks, HIGHEST_MEGAHERTZ};
 use crate::platform::counters::{Counters, Values};
 
 pub struct WindowsCpu {

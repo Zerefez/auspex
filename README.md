@@ -22,6 +22,8 @@ Try the interactive preview at [zervitor.app](https://zervitor.app), read the [C
 
 Pausing programs needs Windows 11.
 
+**On Linux**, Zervitor shows the same readings without the **Programs** page. It is new, so there is no download yet: [build it yourself](docs/guide.md#on-linux).
+
 **With [Scoop](https://scoop.sh)**, which picks the right file by itself:
 
 ```

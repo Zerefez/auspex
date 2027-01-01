@@ -1,14 +1,12 @@
 //! Finds newer versions on GitHub, and installs one when the user asks for it.
 
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "install_linux.rs")]
 mod install;
-#[cfg(windows)]
 mod updater;
 mod version;
 
 #[cfg(windows)]
 pub use install::{file_for, manager, tidy_up};
-#[cfg(windows)]
 pub use updater::Updater;
 pub use version::Version;
 
@@ -55,6 +53,8 @@ pub enum Status {
     Unknown,
     /// Newer versions come from elsewhere.
     Managed(Manager),
+    /// The user has to look for them, on the page with all versions.
+    ByHand,
     Checking,
     CheckFailed,
     Latest,

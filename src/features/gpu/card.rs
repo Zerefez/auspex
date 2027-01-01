@@ -1,41 +1,12 @@
 //! Reads any graphics card through the Windows graphics kernel, as Task Manager does.
 //! It needs no library from the maker, which would cost far more memory.
 
+use super::{Kind, Maker, GIB};
 use crate::features::format::product;
 use std::mem::zeroed;
 use std::time::Instant;
 use windows_sys::Wdk::Graphics::Direct3D::*;
 use windows_sys::Win32::Foundation::LUID;
-
-pub const GIB: f64 = (1u64 << 30) as f64;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Maker {
-    Nvidia,
-    Amd,
-    Intel,
-    Other,
-}
-
-impl Maker {
-    fn from_id(id: u32) -> Self {
-        match id {
-            0x10DE => Maker::Nvidia,
-            0x1002 => Maker::Amd,
-            0x8086 => Maker::Intel,
-            _ => Maker::Other,
-        }
-    }
-}
-
-/// Which card to look for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// The one that games use: a separate card before a built-in one, then by memory.
-    Main,
-    Separate,
-    BuiltIn,
-}
 
 /// Where a card is plugged in: bus, device and function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

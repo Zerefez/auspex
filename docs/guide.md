@@ -68,12 +68,41 @@ Up to version 0.5.1, Zervitor was called Auspex. Press **Update** in its setting
 
 If you got Auspex from Scoop, install Zervitor with Scoop, start it once, and then run `scoop uninstall auspex`.
 
+## On Linux
+
+The Linux version is new, and you build it yourself: `cargo build --release`, then start `target/release/zervitor`. Put the file where it can stay before you turn on **Start at sign-in**. It needs X11. On Wayland it runs through XWayland, which most desktops have.
+
+The strip, the peek, the panel, the settings and the menu work as on Windows. This is different:
+
+- There is no **Programs** page, so nothing can be paused or closed.
+- There is no icon by the clock. Right-click the widget for the menu.
+- Nothing looks for new versions. Settings show where to find them.
+- It doesn't ask for administrator rights and installs no driver. It reads what the kernel offers every user.
+- On Wayland, it can't see when an app that doesn't use X11 is in full screen, so it may stay above it. Clicks on the clear corners of the widget don't reach what is behind them, and a click in such an app doesn't close the menu, which goes away by itself once the mouse has left it.
+
+| Reading | Where it comes from |
+|---|---|
+| CPU temperature | The drivers `k10temp`, `zenpower`, `coretemp` or `cpu_thermal` |
+| CPU power | The energy counters under `/sys/class/powercap`. Most distributions let only root read them, and then Zervitor shows a dash |
+| GPU | NVIDIA through its own driver, AMD and Intel through the kernel. Intel gives no load. A laptop's separate card is not woken up, and is read only every 15 seconds while it has nothing to do, so it can fall asleep |
+| CPU fan and pump | Fans that the kernel has a name for. Otherwise Nuvoton and ITE chips, as on Windows. Many boards first need the module `nct6775` or `it87` |
+
+To see CPU power, you can let every user read the counters. Other programs can then read them too, and [in theory guess secrets from them](https://platypusattack.com), which is why it is off:
+
+```
+sudo chmod o+r /sys/class/powercap/intel-rapl:*/energy_uj
+```
+
+That lasts until the next restart.
+
+The settings are in `~/.config/zervitor`. **Uninstall** removes them, the start at sign-in, and the program itself if it is in your home folder.
+
 ## Safety
 
 - It only reads the hardware. It never changes clocks, voltages, limits or fan speeds. On some Nuvoton chips it clears one lock bit that hides the fan readings, as HWiNFO does.
 - It pauses or closes a program only if you pick that for it. To keep a program closed, it uses the same switches as the **Startup apps** page of Task Manager, and for tasks that of Task Scheduler. It deletes nothing, and writes down how everything was before it changes it.
 - What you picked is in `programs-<user>.txt` in Program Files, where only an administrator can change it.
-- It installs PawnIO only when you say yes. The installer comes from PawnIO's release page and runs only if its checksum is the one in `features/driver/mod.rs`.
+- It installs PawnIO only when you say yes. The installer comes from PawnIO's release page and runs only if its checksum is the one in `features/driver/windows.rs`.
 - It looks for a new version on GitHub when you open Settings, at most once an hour, or when you click **Check**. It installs one only when you click **Update**. The download must match the checksum of that release.
 - It uses the same system-wide locks as other monitoring tools, so they don't disturb each other.
 - A failed reading shows as a dash, never as an old or made-up number.

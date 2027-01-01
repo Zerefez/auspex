@@ -1,18 +1,16 @@
 //! Puts the widget on the screen edge and keeps it up to date.
 
-#[cfg(windows)]
 mod controller;
-#[cfg(windows)]
 mod files;
+#[cfg(target_os = "linux")]
+mod linux;
+mod message;
 mod placement;
 mod press;
-#[cfg(windows)]
 mod sampler;
 mod settings;
-#[cfg(windows)]
 mod stage;
 mod state;
-#[cfg(windows)]
 mod surface;
 #[cfg(windows)]
 mod takeover;
@@ -21,5 +19,7 @@ mod uninstall;
 #[cfg(windows)]
 mod window;
 
+#[cfg(target_os = "linux")]
+pub use linux::run;
 #[cfg(windows)]
 pub use window::run;

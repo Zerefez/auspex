@@ -1,17 +1,8 @@
 use super::amd::{AmdDriver, AmdReading};
-use super::card::{Card, Kind, Maker, GIB};
+use super::card::Card;
 use super::nvidia::{full_power, NvidiaDriver};
-use super::GpuReading;
+use super::{Ask, GpuReading, Kind, Maker, GIB};
 use std::time::{Duration, Instant};
-
-/// Whether to ask a card for its load, which is far more work than the rest.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ask {
-    No,
-    /// Not if the card says by its power that nothing has changed.
-    IfChanged,
-    Yes,
-}
 
 /// One graphics card of any maker. Windows knows most of it, and the maker's driver
 /// adds the rest.

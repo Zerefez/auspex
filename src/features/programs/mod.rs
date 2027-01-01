@@ -6,13 +6,18 @@ mod autostart;
 mod book;
 #[cfg(windows)]
 mod close;
+mod command;
 #[cfg(windows)]
 mod family;
+#[cfg(target_os = "linux")]
+mod linux;
 mod list;
 #[cfg(windows)]
 mod name;
 #[cfg(windows)]
 mod nap;
+#[cfg(windows)]
+mod order;
 #[cfg(windows)]
 mod path;
 #[cfg(windows)]
@@ -26,15 +31,21 @@ mod worker;
 
 #[cfg(windows)]
 pub use autostart::{find as start_entries, Entry};
+pub use command::Command;
 #[cfg(windows)]
 pub use family::{families, Family, Starter};
+#[cfg(target_os = "linux")]
+pub use linux::Programs;
 pub use list::{List, Row, Status, Wish};
 #[cfg(windows)]
 pub use rules::Limits;
 #[cfg(windows)]
 pub use scan::Scanner;
 #[cfg(windows)]
-pub use worker::{Command, Programs};
+pub use worker::Programs;
+
+/// Whether Zervitor can pause and close programs here. If not, nothing leads to their page.
+pub const ARE_SUPPORTED: bool = cfg!(windows);
 
 /// Lets all programs that the user closed start with Windows again, as they did before. `file`
 /// is where the user's choices are.

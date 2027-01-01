@@ -3,7 +3,6 @@
 
 mod cell;
 pub mod cpu;
-#[cfg(windows)]
 pub mod driver;
 pub mod fans;
 pub mod format;
@@ -13,9 +12,7 @@ mod limits;
 pub mod memory;
 pub mod power;
 pub mod programs;
-#[cfg(windows)]
 pub mod startup;
-#[cfg(windows)]
 pub mod tray;
 pub mod update;
 

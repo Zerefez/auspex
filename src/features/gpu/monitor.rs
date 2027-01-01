@@ -1,5 +1,5 @@
-use super::card::{Card, Kind};
-use super::{Ask, GpuReading, GpuSensor};
+use super::card::Card;
+use super::{Ask, GpuReading, GpuSensor, Kind};
 use crate::design_system::Tone;
 use crate::features::history::History;
 use crate::features::limits::Limits;

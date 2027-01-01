@@ -2,6 +2,7 @@ use super::header::{self, HEADER};
 use super::{notice, Button, Problem, Reading, Shown, Snapshot, Style};
 use crate::design_system::tokens::size;
 use crate::design_system::Canvas;
+use crate::features::programs;
 use tiny_skia::Pixmap;
 
 /// A missing driver gets a notice below the title.
@@ -32,7 +33,7 @@ pub fn button_at(snapshot: &Snapshot, shown: Shown, x: f32, y: f32) -> Option<Bu
         top += section.height();
     });
     // What fills the memory is on a page of its own.
-    (pressed == Some(Reading::Memory)).then_some(Button::Programs)
+    (pressed == Some(Reading::Memory) && programs::ARE_SUPPORTED).then_some(Button::Programs)
 }
 
 /// The full panel: a title, then every section the user wants to see.

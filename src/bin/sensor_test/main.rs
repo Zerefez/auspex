@@ -2,21 +2,25 @@
 //!
 //! Run it with HWiNFO open and "Shared Memory Support" on. It takes a minute, puts
 //! full load on the CPU for the middle third, and saves `report.txt` beside itself.
+//!
+//! There is no HWiNFO on Linux, where it only prints what the widget reads.
 
 #[cfg(windows)]
 mod comparison;
 #[cfg(windows)]
 mod cost;
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(windows)]
 mod hwinfo;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(windows)]
 mod load;
 #[cfg(windows)]
 mod sensors;
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn main() {
-    eprintln!("This test only runs on Windows.");
+    print!("{}", linux::describe());
 }
 
 #[cfg(windows)]

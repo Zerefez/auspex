@@ -35,6 +35,7 @@ const SLIDERS: &[Line] = &[
 ];
 const BACK: &[Line] = &[&[(14.0, 6.0), (8.0, 12.0), (14.0, 18.0)]];
 const NEXT: &[Line] = &[&[(9.0, 6.0), (15.0, 12.0), (9.0, 18.0)]];
+const TICK: &[Line] = &[&[(5.0, 12.5), (10.0, 17.5), (19.0, 7.5)]];
 const UP: &[Line] = &[&[(6.0, 15.0), (12.0, 9.0), (18.0, 15.0)]];
 const DOWN: &[Line] = &[&[(6.0, 9.0), (12.0, 15.0), (18.0, 9.0)]];
 
@@ -54,6 +55,11 @@ pub fn sliders(c: &mut Canvas, x: f32, y: f32, color: Color) {
 
 pub fn back(c: &mut Canvas, x: f32, y: f32, color: Color) {
     draw(c, BACK, x, y, 1.0, color);
+}
+
+/// This is switched on.
+pub fn tick(c: &mut Canvas, x: f32, y: f32, color: Color) {
+    draw(c, TICK, x, y, 1.0, color);
 }
 
 /// Something opens when this is pressed.

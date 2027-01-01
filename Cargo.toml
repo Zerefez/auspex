@@ -43,6 +43,9 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "=0.14.0", default-features = false, features = ["extra-traits", "randr", "shape", "xfixes"] }
+
 [lints.clippy]
 # Window handles look like pointers but are never followed.
 not_unsafe_ptr_arg_deref = "allow"

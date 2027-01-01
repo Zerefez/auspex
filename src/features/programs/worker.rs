@@ -4,10 +4,12 @@
 use super::autostart;
 use super::book::{Book, Closed, Marked};
 use super::close::{close, Ending};
+use super::command::Command;
 use super::family::{families, Family, Starter};
-use super::list::{keep_places, sort, List, Row, Status, Wish};
+use super::list::{List, Row, Status, Wish};
 use super::name::name;
 use super::nap::{Awake, Nap};
+use super::order::{keep_places, sort};
 use super::rules::Limits;
 use super::scan::Scanner;
 use super::wake::{Front, Lookout, Wait, AWAY};
@@ -44,23 +46,6 @@ const SCAN_SOON: Duration = Duration::from_millis(350);
 
 /// Pausing a program moves the mouse a little, so not while it is in use.
 const MOUSE_RESTS: Duration = Duration::from_millis(250);
-
-#[derive(Debug, PartialEq)]
-pub enum Command {
-    /// The user opened or left the page.
-    Show(bool),
-    Pick(String, Wish),
-    /// Closes a program without asking it.
-    End(String),
-    /// Starts a closed program again, now and from now on together with Windows.
-    Undo(String),
-    /// Wakes all programs, and pauses none any more.
-    KeepAll,
-    /// Windows is telling all programs something, and waits for each of them.
-    Stir,
-    /// The PC is about to shut down, or not after all.
-    ShutDown(bool),
-}
 
 /// What reaches the thread.
 enum Message {

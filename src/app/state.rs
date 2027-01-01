@@ -1,4 +1,12 @@
 use crate::widget::{Button, View};
+use std::time::Duration;
+
+/// How long the mouse rests on the strip before it opens. Long enough that brushing past the
+/// edge, or using a scrollbar there, does nothing.
+pub const HOVER: Duration = Duration::from_millis(120);
+
+/// How long the mouse is gone before the widget hides.
+pub const AWAY: Duration = Duration::from_millis(600);
 
 /// What the user did, after hovering and clicking have been told apart.
 #[derive(Clone, Copy, Debug)]

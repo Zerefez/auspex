@@ -1,27 +1,29 @@
 use super::files;
+use super::message::{Message, Tell};
+#[cfg(target_os = "linux")]
+use super::placement::Area;
 use super::placement::Spot;
 use super::press::Press;
 use super::sampler::{Sampler, Wanted};
 use super::settings::Settings;
 use super::stage::Stage;
 use super::state::{Action, State};
-use super::window::{DRIVER_DONE, RESTART, UNINSTALL, UPDATE_DONE};
 use crate::design_system::tokens::size;
+#[cfg(target_os = "linux")]
+use crate::design_system::Theme;
 use crate::design_system::{Side, Zoom};
 use crate::features::programs::{Command, Programs};
 use crate::features::tray::{Checked, Choice};
 use crate::features::update::{Status, Updater};
 use crate::features::{driver, startup};
-use crate::platform::{process, screen};
+use crate::platform::{process, Host};
 use crate::widget::{self, button_at, Button, Reading, Snapshot, Style, View};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
-use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 /// Turns what the user does and what the sensors read into pictures on the stage.
 pub struct Controller {
-    window: HWND,
+    tell: Tell,
     stage: Stage,
     sampler: Sampler,
     state: State,
@@ -44,11 +46,11 @@ pub struct Controller {
 }
 
 impl Controller {
-    pub fn new(window: HWND, sampler: Sampler, programs: Programs) -> Self {
+    pub fn new(host: Host, tell: Tell, sampler: Sampler, programs: Programs) -> Self {
         let settings_file = files::settings();
         let controller = Controller {
-            window,
-            stage: Stage::new(window),
+            tell,
+            stage: Stage::new(host),
             sampler,
             state: State::default(),
             settings: Settings::load(&settings_file),
@@ -87,7 +89,7 @@ impl Controller {
             }
             if self.state.view == View::Settings {
                 self.starts_with_windows = startup::is_enabled();
-                self.updater.check_now_and_then(self.tell_window(UPDATE_DONE));
+                self.updater.check_now_and_then(self.tell_later(Message::UpdateDone));
             }
             self.change_view(before.view);
         } else if self.state != before {
@@ -113,6 +115,7 @@ impl Controller {
     }
 
     /// The list of programs has changed.
+    #[cfg(windows)]
     pub fn programs_changed(&mut self) {
         if self.state.view == View::Programs {
             self.redraw();
@@ -121,11 +124,13 @@ impl Controller {
 
     /// Windows is telling every program something and waits for each of them, also for those
     /// that are paused.
+    #[cfg(windows)]
     pub fn windows_speaks(&self) {
         self.programs.tell(Command::Stir);
     }
 
     /// The PC is about to shut down, or not after all.
+    #[cfg(windows)]
     pub fn shut_down(&self, is_shutting_down: bool) {
         self.programs.tell(Command::ShutDown(is_shutting_down));
     }
@@ -135,6 +140,12 @@ impl Controller {
         self.stage.reset();
         self.held_top = None;
         self.redraw();
+    }
+
+    /// What a menu or a question needs to look like the panel, and to stay on its screen.
+    #[cfg(target_os = "linux")]
+    pub fn surroundings(&self) -> (Theme, f32, Area) {
+        (self.settings.theme, self.stage.scale() * self.settings.zoom.factor(), self.stage.area())
     }
 
     fn spot(&self) -> Spot {
@@ -197,20 +208,21 @@ impl Controller {
         }
     }
 
-    pub fn press(&mut self) {
+    /// `y` is that of the mouse on the screen, as it is in `drag`.
+    pub fn press(&mut self, y: i32) {
         let (top, bottom) = self.stage.edges(self.spot());
         // A held page is not centred on the saved height, so drag from where it is.
         let height = match self.held_top {
             Some(_) => self.stage.area().height_at((top + bottom) / 2),
             None => self.settings.height,
         };
-        self.press = Some(Press::new(screen::cursor().y, height));
+        self.press = Some(Press::new(y, height));
     }
 
     /// Dragging moves the widget along the edge. Returns whether the button is held.
-    pub fn drag(&mut self) -> bool {
+    pub fn drag(&mut self, y: i32) -> bool {
         let Some(press) = &mut self.press else { return false };
-        if let Some(height) = press.drag_to(screen::cursor().y, self.stage.area()) {
+        if let Some(height) = press.drag_to(y, self.stage.area()) {
             self.settings.height = height;
             self.held_top = None;
             self.stage.show(self.spot());
@@ -245,17 +257,17 @@ impl Controller {
             Some(Button::Uninstall) => {
                 // Not in the middle of installing something.
                 if self.driver_setup.is_none() && !matches!(self.updater.status(), Status::Installing(_)) {
-                    unsafe { PostMessageW(self.window, UNINSTALL, 0, 0) };
+                    (self.tell)(Message::Uninstall);
                 }
                 return Ok(());
             }
             Some(Button::CheckForUpdates) => {
-                self.updater.check(self.tell_window(UPDATE_DONE));
+                self.updater.check(self.tell_later(Message::UpdateDone));
                 self.redraw();
                 return Ok(());
             }
             Some(Button::Update) => {
-                self.updater.install(self.tell_window(UPDATE_DONE));
+                self.updater.install(self.tell_later(Message::UpdateDone));
                 self.redraw();
                 return Ok(());
             }
@@ -332,6 +344,7 @@ impl Controller {
     }
 
     /// True once, on a PC without the driver.
+    #[cfg(windows)]
     pub fn should_offer_driver(&mut self) -> bool {
         if self.settings.driver_offered || !driver::is_possible() || driver::is_installed() {
             return false;
@@ -345,7 +358,7 @@ impl Controller {
         if self.driver_setup.is_some() {
             return;
         }
-        self.driver_setup = Some(driver::install(self.tell_window(DRIVER_DONE)));
+        self.driver_setup = Some(driver::install(self.tell_later(Message::DriverDone)));
         self.redraw();
     }
 
@@ -359,11 +372,9 @@ impl Controller {
     }
 
     /// For work on another thread, to say that it is done.
-    fn tell_window(&self, message: u32) -> impl FnOnce() + Send + 'static {
-        let address = self.window as isize;
-        move || {
-            unsafe { PostMessageW(address as HWND, message, 0, 0) };
-        }
+    fn tell_later(&self, message: Message) -> impl FnOnce() + Send + 'static {
+        let tell = self.tell.clone();
+        move || tell(message)
     }
 
     /// A check or an installation has ended. A new version starts right away.
@@ -414,7 +425,7 @@ impl Controller {
 
     /// Closing the window belongs to the window, and must wait until this is free.
     fn restart(&self) {
-        unsafe { PostMessageW(self.window, RESTART, 0, 0) };
+        (self.tell)(Message::Restart);
     }
 
     fn switch_side(&mut self) {

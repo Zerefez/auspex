@@ -3,7 +3,7 @@
 //! The download waits in Program Files, where only an administrator can change it
 //! between the check and its use.
 
-use super::{Manager, Version};
+use super::{Manager, Status, Version};
 use crate::platform::{download, hash, paths, Machine};
 use std::io::{Error, Result};
 use std::path::{Path, PathBuf};
@@ -27,6 +27,11 @@ pub fn latest() -> Result<Version> {
     let page = download::destination(&format!("{RELEASES}/latest"))?;
     let tag = page.rsplit_once("/tag/v").map(|(_, version)| version.trim());
     tag.and_then(Version::parse).ok_or(Error::other("GitHub did not name a version."))
+}
+
+/// What is known before anyone has looked for a newer version.
+pub fn first_status() -> Status {
+    manager().map_or(Status::Unknown, Status::Managed)
 }
 
 /// Who installed this program, if the user did not do it by hand.

@@ -16,7 +16,14 @@ rustup target add aarch64-pc-windows-msvc i686-pc-windows-msvc
 cargo build --release --target i686-pc-windows-msvc
 ```
 
-GitHub checks the formatting, lints, tests and the build for all three kinds of Windows on every push to `main` and every pull request, and keeps the programs from each run for two weeks.
+On Linux, the same commands work. You need Rust from https://rustup.rs and a C compiler for its linker, such as `gcc`. From Windows, this checks the code for Linux without building it:
+
+```
+rustup target add x86_64-unknown-linux-gnu
+cargo clippy --locked --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+```
+
+GitHub checks the formatting, lints, tests and the build for all three kinds of Windows and for Linux on every push to `main` and every pull request, and keeps the programs from each run for two weeks. Releases only have the programs for Windows.
 
 **Release a version:** set `version` in `Cargo.toml`, build once so `Cargo.lock` follows, and commit. Then push a tag with the same number. GitHub tests it again and publishes the programs with their checksums:
 
@@ -59,11 +66,13 @@ src/
     programs/                         what runs, the rules, pausing, closing and keeping closed
     tray/ startup/ driver/ update/
   design_system/    tokens (colours, sizes, text styles), tones, icons, components
-  platform/         small safe wrappers around Windows
+  platform/         small safe wrappers around Windows, and in linux/ around Linux
   bin/sensor_test/  compares the sensors with HWiNFO
 examples/preview.rs   saves every state as a picture
 examples/programs.rs  lists the programs of this PC and what Zervitor would do with them
 ```
+
+**Windows and Linux:** what both need has the same name on both, so the layers above don't ask which one it is. In `features/`, a file ending in `_linux.rs` takes the place of the one without it. `app/window.rs` is the window on Windows, and `app/linux/` the one on X11.
 
 **Change the look:** `design_system/tokens.rs`.
 
@@ -76,6 +85,8 @@ examples/programs.rs  lists the programs of this PC and what Zervitor would do w
 ## Check the accuracy
 
 Open HWiNFO, turn on **Shared Memory Support** in its settings, and run `sensor_test.exe`. It compares every reading for a minute, puts full load on the CPU for the middle third, and saves `report.txt`. If the widget is running, the report also shows its RAM and CPU use.
+
+Linux has no HWiNFO. There, `cargo run --bin sensor_test` prints what Zervitor reads and the sensor chips that the kernel knows.
 
 ## Pictures in the readme
 
