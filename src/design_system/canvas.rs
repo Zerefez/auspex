@@ -1,9 +1,12 @@
 use super::fonts;
 use super::tokens::{size, Color, Colors, TextStyle, Theme};
 use tiny_skia::{
-    FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Mask, Paint, Path, PathBuilder, Pixmap, Point, Rect,
-    SpreadMode, Stroke, Transform,
+    FillRule, GradientStop, IntSize, LineCap, LineJoin, LinearGradient, Mask, Paint, Path, PathBuilder, Pixmap, Point,
+    Rect, SpreadMode, Stroke, Transform,
 };
+
+/// For each pixel.
+const BYTES: usize = 4;
 
 /// Which screen edge the widget sits on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,7 +33,12 @@ fn paint(c: Color, alpha: f32) -> Paint<'static> {
 impl Canvas {
     pub fn new(width: f32, height: f32, scale: f32, theme: Theme) -> Self {
         let whole = |v: f32| ((v * scale).round() as u32).max(1);
-        let pixels = Pixmap::new(whole(width), whole(height)).expect("the size is never zero");
+        let size = IntSize::from_wh(whole(width), whole(height)).expect("the size is never zero");
+        // With room for the curves of a panel, which then needs no second picture.
+        let bytes = |height: u32| (size.width() * height) as usize * BYTES;
+        let mut data = vec![0; bytes(whole(height + 2.0 * size::FLARE))];
+        data.truncate(bytes(size.height()));
+        let pixels = Pixmap::from_vec(data, size).expect("the data has that size");
         Canvas { pixels, scale, height, colors: theme.colors() }
     }
 
@@ -146,13 +154,14 @@ impl Canvas {
 
     fn blend(&mut self, x: i32, y: i32, c: Color, cover: f32) {
         let (w, h) = (self.pixels.width() as i32, self.pixels.height() as i32);
-        if !(0..w).contains(&x) || !(0..h).contains(&y) {
+        if cover <= 0.0 || !(0..w).contains(&x) || !(0..h).contains(&y) {
             return;
         }
         let cover = cover.clamp(0.0, 1.0);
-        let at = (y * w + x) as usize * 4;
-        for (under, over) in self.pixels.data_mut()[at..at + 4].iter_mut().zip([c.0, c.1, c.2, 255]) {
-            *under = (f32::from(over) * cover + f32::from(*under) * (1.0 - cover)).round() as u8;
+        let at = (y * w + x) as usize * BYTES;
+        for (under, over) in self.pixels.data_mut()[at..at + BYTES].iter_mut().zip([c.0, c.1, c.2, 255]) {
+            // Rounds to the nearest. `round` is a call into a library for most processors.
+            *under = (f32::from(over) * cover + f32::from(*under) * (1.0 - cover) + 0.5) as u8;
         }
     }
 
@@ -165,33 +174,38 @@ impl Canvas {
     /// desktop, and curves above and below that run into the edge. They make the picture
     /// `flare` taller at either end. A hairline keeps the shape visible on a dark wallpaper.
     pub fn into_notch(self, side: Side, radius: f32, flare: f32) -> Pixmap {
-        let (width, body) = (self.pixels.width(), self.pixels.height());
-        let whole = ((self.height + 2.0 * flare) * self.scale).round() as u32;
+        let to_screen = self.to_screen();
+        let Canvas { pixels, scale, height: design_height, colors } = self;
+        let (width, body) = (pixels.width(), pixels.height());
+        let whole = ((design_height + 2.0 * flare) * scale).round() as u32;
         let above = whole.saturating_sub(body) / 2;
         let height = whole.max(body);
-        let mut panel = Pixmap::new(width, height).expect("the size is never zero");
-        let line = (size::HAIRLINE * self.scale).ceil() as u32;
+        let line = (size::HAIRLINE * scale).ceil() as u32;
 
+        let row = |y: u32| (y * width) as usize * BYTES;
+        let mut data = pixels.take();
+        data.resize(row(height), 0);
+        data.copy_within(..row(body), row(above));
         // The curves continue the first and the last block, without the line above the first.
-        let row = |y: u32| (y.min(body - 1) * width) as usize..((y.min(body - 1) + 1) * width) as usize;
-        let from = self.pixels.pixels();
-        for (y, to) in panel.pixels_mut().chunks_exact_mut(width as usize).enumerate() {
-            let inside = (y as u32).saturating_sub(above).max(line);
-            to.copy_from_slice(&from[row(inside)]);
+        let (first, last) = (above + line.min(body - 1), above + body - 1);
+        for (from, to) in [(first, 0..first), (last, last + 1..height)] {
+            to.for_each(|y| data.copy_within(row(from)..row(from + 1), row(y)));
         }
+        let size = IntSize::from_wh(width, height).expect("the size is never zero");
+        let mut panel = Pixmap::from_vec(data, size).expect("the data has that size");
 
         let edges = |inset: f32| {
-            let design = |pixels: u32| pixels as f32 / self.scale;
+            let design = |pixels: u32| pixels as f32 / scale;
             notch(side, design(width), [design(above), design(above + body), design(height)], radius, inset)
         };
         if let (Some(mut mask), Some(shape)) = (Mask::new(width, height), edges(0.0)) {
-            mask.fill_path(&shape, FillRule::Winding, true, self.to_screen());
+            mask.fill_path(&shape, FillRule::Winding, true, to_screen);
             cut_out(&mut panel, &mask);
         }
-        let half = 0.5 / self.scale;
+        let half = 0.5 / scale;
         if let Some(outline) = edges(half) {
             let stroke = Stroke { width: 2.0 * half, ..Default::default() };
-            panel.stroke_path(&outline, &paint(self.colors.ink, 0.14), &stroke, self.to_screen(), None);
+            panel.stroke_path(&outline, &paint(colors.ink, 0.14), &stroke, to_screen, None);
         }
         panel
     }
@@ -201,8 +215,12 @@ impl Canvas {
 /// all of a panel.
 fn cut_out(picture: &mut Pixmap, mask: &Mask) {
     let (pixels, _) = picture.data_mut().as_chunks_mut::<4>();
-    for (pixel, &cover) in pixels.iter_mut().zip(mask.data()) {
-        if cover < u8::MAX {
+    const SOME: usize = 16;
+    for (pixels, covers) in pixels.chunks_mut(SOME).zip(mask.data().chunks(SOME)) {
+        if covers == [u8::MAX; SOME] {
+            continue;
+        }
+        for (pixel, &cover) in pixels.iter_mut().zip(covers).filter(|(_, cover)| **cover < u8::MAX) {
             for part in pixel {
                 *part = ((u16::from(*part) * u16::from(cover) + 255) >> 8) as u8;
             }
