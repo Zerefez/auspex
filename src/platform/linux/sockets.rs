@@ -3,8 +3,12 @@
 //! which window the user goes to.
 
 use super::processes;
+use rustix::net::sockopt::socket_peercred;
 use rustix::net::{netlink, recv, send, socket_with, AddressFamily, RecvFlags, SendFlags, SocketFlags, SocketType};
+use std::collections::HashSet;
 use std::os::fd::OwnedFd;
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
 
 /// The question for one socket, and the parts of the answer, as in linux/unix_diag.h.
 mod ask {
@@ -23,7 +27,14 @@ mod ask {
 }
 
 /// Asks the kernel about sockets.
-pub struct Sockets(OwnedFd);
+pub struct Sockets {
+    kernel: OwnedFd,
+    /// The process that shows the windows on Wayland.
+    desktop: Option<u32>,
+}
+
+/// The sockets of the desktop itself, at one moment.
+pub struct OfDesktop(HashSet<u32>);
 
 #[derive(Debug, Default, PartialEq)]
 struct Socket {
@@ -39,9 +50,9 @@ impl Sockets {
     pub fn open() -> Option<Self> {
         let flags = SocketFlags::CLOEXEC;
         let socket = socket_with(AddressFamily::NETLINK, SocketType::RAW, flags, Some(netlink::SOCK_DIAG)).ok()?;
-        let sockets = Sockets(socket);
+        let sockets = Sockets { kernel: socket, desktop: desktop() };
         // Some are built without this. A socket of our own shows whether it works.
-        let (own, _other) = std::os::unix::net::UnixStream::pair().ok()?;
+        let (own, _other) = UnixStream::pair().ok()?;
         let own = std::fs::metadata(format!("/proc/self/fd/{}", std::os::fd::AsRawFd::as_raw_fd(&own))).ok()?;
         sockets.look(std::os::unix::fs::MetadataExt::ino(&own) as u32)?;
         Some(sockets)
@@ -55,23 +66,41 @@ impl Sockets {
         question.extend([number, 0].map(u32::to_ne_bytes).as_flattened());
         question.extend([ask::UNIX, 0, 0, 0]);
         question.extend([ask::ANY, number, ask::ALL_OF_THEM, ask::ANY, ask::ANY].map(u32::to_ne_bytes).as_flattened());
-        send(&self.0, &question, SendFlags::empty()).ok()?;
+        send(&self.kernel, &question, SendFlags::empty()).ok()?;
         let mut answer = [0u8; 1024];
-        let (length, _) = recv(&self.0, &mut answer[..], RecvFlags::empty()).ok()?;
+        let (length, _) = recv(&self.kernel, &mut answer[..], RecvFlags::empty()).ok()?;
         Socket::parse(&answer[..length])
     }
 
-    /// The name of the other end, or its own if it has none.
-    fn name(&self, socket: &Socket) -> String {
-        let peer = socket.peer.and_then(|peer| self.look(peer));
-        peer.map_or_else(|| socket.name.clone(), |peer| peer.name)
+    pub fn of_desktop(&self) -> OfDesktop {
+        OfDesktop(self.desktop.map(processes::sockets).unwrap_or_default().into_iter().collect())
+    }
+
+    fn kind(&self, socket: &Socket, of_desktop: &OfDesktop) -> Kind {
+        let peer = socket.peer.and_then(|number| self.look(number));
+        // The name of the other end, or its own if that has none.
+        let name = peer.map_or_else(|| socket.name.clone(), |peer| peer.name);
+        // Gnome gives some programs, such as Files, a connection of their own, without a name.
+        let is_given = name.is_empty() && socket.peer.is_some_and(|peer| of_desktop.0.contains(&peer));
+        if is_given {
+            Kind::Wayland
+        } else {
+            Kind::of(socket, &name)
+        }
     }
 
     /// Whether this process can show windows on Wayland. What they look like is a secret there.
-    pub fn is_on_wayland(&self, process: u32) -> bool {
-        let sockets = processes::sockets(process).into_iter().filter_map(|number| self.look(number));
-        sockets.into_iter().any(|socket| Kind::of(&socket, &self.name(&socket)) == Kind::Wayland)
+    pub fn is_on_wayland(&self, process: u32, of_desktop: &OfDesktop) -> bool {
+        let mut sockets = processes::sockets(process).into_iter().filter_map(|number| self.look(number));
+        sockets.any(|socket| self.kind(&socket, of_desktop) == Kind::Wayland)
     }
+}
+
+/// Whoever answers where programs ask for windows.
+fn desktop() -> Option<u32> {
+    let folder = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+    let desktop = UnixStream::connect(folder.join(std::env::var_os("WAYLAND_DISPLAY")?)).ok()?;
+    u32::try_from(socket_peercred(&desktop).ok()?.pid.as_raw_nonzero().get()).ok()
 }
 
 impl Socket {
@@ -151,9 +180,10 @@ impl Mailboxes {
         // Some are shared.
         numbers.sort_unstable();
         numbers.dedup();
+        let of_desktop = sockets.of_desktop();
         let describe = |number: u32| {
             let socket = sockets.look(number)?;
-            Some((number, Kind::of(&socket, &sockets.name(&socket))))
+            Some((number, sockets.kind(&socket, &of_desktop)))
         };
         let boxes = numbers.into_iter().filter_map(describe).collect();
         Some(Mailboxes { sockets, boxes })
@@ -178,7 +208,8 @@ impl Mailboxes {
 mod tests {
     use super::*;
     use std::io::{Read, Write};
-    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::os::unix::fs::MetadataExt;
+    use std::os::unix::net::UnixListener;
 
     #[test]
     fn the_name_tells_what_it_is_for() {
@@ -191,6 +222,19 @@ mod tests {
             assert_eq!(of(chatter), Kind::Chatter, "{chatter}");
         }
         assert_eq!(Kind::of(&Socket { listens: true, ..Default::default() }, "/tmp/x"), Kind::Call);
+    }
+
+    #[test]
+    fn a_connection_without_a_name_is_for_windows_if_the_desktop_has_the_other_end() {
+        let (program, desktop) = UnixStream::pair().unwrap();
+        let number = |socket: &UnixStream| {
+            let file = format!("/proc/self/fd/{}", std::os::fd::AsRawFd::as_raw_fd(socket));
+            std::fs::metadata(file).unwrap().ino() as u32
+        };
+        let sockets = Sockets::open().unwrap();
+        let socket = sockets.look(number(&program)).unwrap();
+        assert_eq!(sockets.kind(&socket, &OfDesktop([number(&desktop)].into())), Kind::Wayland);
+        assert_eq!(sockets.kind(&socket, &OfDesktop([number(&program)].into())), Kind::Chatter);
     }
 
     #[test]
@@ -208,7 +252,8 @@ mod tests {
         assert_eq!(before.news(), Some(News::Call));
         program.read_exact(&mut [0; 5]).unwrap();
         assert_eq!(before.news(), None);
-        assert!(Sockets::open().unwrap().is_on_wayland(std::process::id()));
+        let sockets = Sockets::open().unwrap();
+        assert!(sockets.is_on_wayland(std::process::id(), &sockets.of_desktop()));
         std::fs::remove_file(&name).unwrap();
     }
 }

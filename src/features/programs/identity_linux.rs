@@ -131,9 +131,16 @@ pub struct Known {
 
 impl Known {
     pub fn new(file: DesktopFile) -> Option<Self> {
-        let start = of_command(&file.command)?;
+        let start = of_snap(&file.path).or_else(|| of_command(&file.command))?;
         Some(Known { file, start })
     }
+}
+
+/// Snap puts its name before that of the file, "office_writer.desktop". The command of a helper
+/// may be a false one, which only keeps it out of the menu.
+fn of_snap(file: &Path) -> Option<String> {
+    let name = file.strip_prefix("/var/lib/snapd/desktop/applications").ok()?.to_str()?;
+    Some(format!("{SNAP}{}", name.split_once('_')?.0))
 }
 
 /// The entry that describes the program at `path` best: some have more than one, such as for a
@@ -170,6 +177,14 @@ mod tests {
         ] {
             assert_eq!(program(file, &words(arguments), Some(Path::new("/work"))), expected, "{arguments}");
         }
+    }
+
+    #[test]
+    fn the_file_of_a_snap_says_whose_it_is() {
+        let of = |file| of_snap(Path::new(file));
+        let file = "/var/lib/snapd/desktop/applications/office_writer.desktop";
+        assert_eq!(of(file).as_deref(), Some("/snap/office"));
+        assert_eq!(of("/usr/share/applications/my_office.desktop"), None);
     }
 
     #[test]

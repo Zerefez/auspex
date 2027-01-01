@@ -62,7 +62,7 @@ pub const LEFT_ALONE: &[&str] = &[
     "ibus", "fcitx", "fcitx5", "onboard", "orca", "solaar", "piper", "ckb next", "input remapper", "polychromatic",
     "sxhkd", "xbindkeys", "autokey", "ulauncher", "albert",
     "pipewire", "pulseaudio", "wireplumber", "easyeffects", "jamesdsp", "qpwgraph", "pavucontrol",
-    "kdeconnect", "gsconnect", "blueman", "keyring", "kwallet", "seahorse", "polkit", "portal", "gvfs", "akonadi",
+    "kdeconnect", "gsconnect", "blueman", "keyring", "kwallet", "seahorse", "polkit", "prompting client", "portal", "gvfs", "akonadi",
     "evolution data server", "dunst", "mako", "redshift", "gammastep", "coolercontrol", "lact", "corectrl",
     "gnome settings", "systemsettings",
 ];

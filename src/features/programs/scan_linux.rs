@@ -3,7 +3,7 @@ use super::path::file_name;
 use super::system::{FLATPAK, LAUNCHERS, SNAP};
 use super::Part;
 use crate::platform::processes::{self, Identity, Process};
-use crate::platform::sockets::Sockets;
+use crate::platform::sockets::{OfDesktop, Sockets};
 use crate::platform::{desktop_file, paths, sound, windows};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -75,12 +75,17 @@ impl Scanner {
         let own = std::process::id();
         let with_windows = WithWindows::look();
         let with_sound = sound::active();
+        let of_desktop = self.sockets.as_ref().map(Sockets::of_desktop);
         let clipboard = windows::clipboard_owner();
         let mut parts = Vec::with_capacity(all.len());
         for process in &all {
             let number = process.id.number;
             let (cores, traffic) = self.last.as_ref().map_or((0.0, 0.0), |last| last.used_since(process));
-            let traits = if process.is_own_user { self.traits_of(process, &all) } else { Traits::default() };
+            let traits = if process.is_own_user {
+                self.traits_of(process, &all, of_desktop.as_ref())
+            } else {
+                Traits::default()
+            };
             let on_taskbar = with_windows.on_taskbar.contains(&number);
             parts.push(Part {
                 id: process.id,
@@ -117,7 +122,7 @@ impl Scanner {
         parts
     }
 
-    fn traits_of(&mut self, process: &Process, all: &[Process]) -> Traits {
+    fn traits_of(&mut self, process: &Process, all: &[Process], of_desktop: Option<&OfDesktop>) -> Traits {
         let id = process.id;
         let file = processes::file(id.number);
         if self.traits.get(&id).is_none_or(|traits| traits.file != file) {
@@ -128,7 +133,11 @@ impl Scanner {
         let traits = self.traits.entry(id).or_default();
         // It can still open its first window.
         if !traits.is_on_wayland {
-            traits.is_on_wayland = self.sockets.as_ref().is_some_and(|sockets| sockets.is_on_wayland(id.number));
+            traits.is_on_wayland = self
+                .sockets
+                .as_ref()
+                .zip(of_desktop)
+                .is_some_and(|(sockets, of_desktop)| sockets.is_on_wayland(id.number, of_desktop));
         }
         traits.clone()
     }
@@ -165,10 +174,20 @@ fn is_from_user(path: &str) -> bool {
     ["/opt/", "/wine/", FLATPAK, SNAP].iter().any(|place| path.starts_with(place)) || is_at_home()
 }
 
+/// What starts everything for the user can have a right that hides its file from them. Without
+/// its name, all that it has started would look like one program that nobody knows.
+fn user_manager(command: &[String], parent: u32) -> Option<String> {
+    const FIRST_PROCESS: u32 = 1;
+    command.first().filter(|file| parent == FIRST_PROCESS && file_name(file) == "systemd").cloned()
+}
+
 /// The parts of a browser that show pages hide their file, even from their own user. They are
 /// what has started them. Anything else that hides it has a reason to be left alone.
 fn hidden(process: &Process, all: &[Process]) -> Option<String> {
     let command = processes::arguments(process.id.number);
+    if let Some(path) = user_manager(&command, process.parent) {
+        return Some(path);
+    }
     if !command.iter().skip(1).any(|word| word.starts_with("--type=")) {
         return None;
     }
@@ -197,6 +216,15 @@ impl Last {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_starts_the_programs_is_known_without_its_file() {
+        let manager = ["/usr/lib/systemd/systemd".to_string(), "--user".to_string()];
+        assert_eq!(user_manager(&manager, 1).as_deref(), Some("/usr/lib/systemd/systemd"));
+        assert_eq!(user_manager(&manager, 700), None);
+        assert_eq!(user_manager(&["/home/me/other".to_string()], 1), None);
+        assert_eq!(user_manager(&[], 1), None);
+    }
 
     #[test]
     fn whatever_started_the_desktop_is_critical() {
