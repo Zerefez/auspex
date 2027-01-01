@@ -1,4 +1,5 @@
-//! Draws app.ico and Chocolatey's icon again after a change to the mark: cargo run --example icon
+//! Draws app.ico and the icon for Chocolatey and the menu on Linux again after a change to the
+//! mark: cargo run --example icon
 
 use zervitor::design_system::mark;
 

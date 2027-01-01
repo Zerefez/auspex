@@ -3,13 +3,13 @@
 //! them itself.
 
 use super::linux::{autostart_file, entry, text_of};
-use crate::design_system::mark;
 use crate::platform::desktop_file::DesktopFile;
 use crate::platform::paths;
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
-const ICON_SIZE: u32 = 256;
+/// Drawn by `cargo run --example icon`, in the size that its folder says.
+const ICON: &[u8] = include_bytes!("../../../packaging/chocolatey/icon.png");
 
 struct Files {
     entry: PathBuf,
@@ -29,8 +29,7 @@ fn files() -> Result<Files> {
 pub fn add_to_menu(program: &Path) -> Result<()> {
     let files = files()?;
     if !files.icon.exists() {
-        let picture = mark(ICON_SIZE).into_pixels().encode_png().map_err(Error::other)?;
-        write(&files.icon, &picture)?;
+        write(&files.icon, ICON)?;
     }
     if files.entry.exists() {
         follow(&files.entry, program)?;
