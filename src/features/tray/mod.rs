@@ -1,12 +1,13 @@
-//! The menu, and on Windows also the icon in the taskbar.
+//! The icon by the clock, and the menu.
 
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "icon_linux.rs")]
 mod icon;
 mod menu;
 #[cfg(windows)]
 mod popup;
 
-#[cfg(windows)]
+#[cfg(target_os = "linux")]
+pub use icon::Event;
 pub use icon::TrayIcon;
 pub use menu::{items, Checked, Choice};
 #[cfg(windows)]

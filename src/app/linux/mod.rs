@@ -10,7 +10,7 @@ use super::message::{Message, Tell};
 use super::sampler::Sampler;
 use super::state::{Action, AWAY, HOVER};
 use crate::features::programs::Programs;
-use crate::features::tray::{self, Choice};
+use crate::features::tray::{self, Choice, TrayIcon};
 use crate::platform::pause;
 use crate::platform::process::{self, OnlyCopy};
 use crate::platform::{Display, Host, Input};
@@ -45,6 +45,8 @@ const MENU_AWAY: Duration = Duration::from_millis(1500);
 enum Event {
     Input(Input),
     Message(Message),
+    /// The user does something with the icon by the clock.
+    Tray(tray::Event),
     /// The user started Zervitor while it was running.
     AskedToOpen,
     /// The desktop has ended.
@@ -77,6 +79,8 @@ fn try_run() -> Result<(), String> {
     only_copy.listen(move || drop(to_window.send(Event::AskedToOpen)));
     let to_window = sender.clone();
     let tell: Tell = Arc::new(move |message| drop(to_window.send(Event::Message(message))));
+    let to_window = sender.clone();
+    let on_tray = move |event| drop(to_window.send(Event::Tray(event)));
     let screen = display.clone();
     std::thread::spawn(move || {
         while let Some(input) = screen.next() {
@@ -88,9 +92,13 @@ fn try_run() -> Result<(), String> {
     let (on_reading, on_programs) = (tell.clone(), tell.clone());
     let sampler = Sampler::start(move || on_reading(Message::Reading));
     let programs = Programs::start(files::programs(), move || on_programs(Message::Programs));
+    let window = host.window();
+    let controller = Controller::new(host, tell, sampler, programs);
     let app = App {
-        window: host.window(),
-        controller: Controller::new(host, tell, sampler, programs),
+        window,
+        // Some desktops don't talk over this bus, or show no icons. The widget is there all the same.
+        tray: TrayIcon::new(&controller.checked(), on_tray).ok(),
+        controller,
         display,
         popup: None,
         is_mouse_inside: false,
@@ -105,6 +113,7 @@ struct App {
     display: Arc<Display>,
     controller: Controller,
     window: u32,
+    tray: Option<TrayIcon>,
     /// The menu or a question. There is only one at a time.
     popup: Option<Open>,
     is_mouse_inside: bool,
@@ -129,9 +138,12 @@ impl App {
                 Some(at) => inbox.recv_timeout(at.saturating_duration_since(Instant::now())),
                 None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
             };
+            // Reading the sensors and moving the mouse change nothing in the menu.
+            let is_frequent = matches!(event, Ok(Event::Message(Message::Reading) | Event::Input(Input::Moved(_))));
             let next = match event {
                 Ok(Event::Input(input)) => self.input(input),
                 Ok(Event::Message(message)) => self.message(message),
+                Ok(Event::Tray(event)) => self.tray_event(event),
                 Ok(Event::AskedToOpen) => {
                     self.controller.act(Action::AskedToOpen);
                     Next::GoOn
@@ -143,7 +155,21 @@ impl App {
                 return;
             }
             self.look_at_timers(Instant::now());
+            if let Some(tray) = self.tray.as_ref().filter(|_| !is_frequent) {
+                tray.update(&self.controller.checked());
+            }
         }
+    }
+
+    fn tray_event(&mut self, event: tray::Event) -> Next {
+        match event {
+            tray::Event::Clicked => self.controller.act(Action::Toggled),
+            tray::Event::AskedForMenu(at) => self.open_menu(at),
+            tray::Event::Chosen(choice) => return self.choose(choice),
+            // The ticks are looked at after every event.
+            tray::Event::MenuOpens => {}
+        }
+        Next::GoOn
     }
 
     fn look_at_timers(&mut self, now: Instant) {

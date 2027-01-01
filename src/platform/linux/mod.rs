@@ -1,6 +1,7 @@
 //! Small safe wrappers around what several features need from Linux. What the shared code
 //! uses has the same names as in the folder above, which is for Windows.
 
+pub mod bus;
 pub mod desktop_file;
 mod display;
 mod host;
