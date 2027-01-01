@@ -2,15 +2,15 @@
 
 use super::wide;
 use std::collections::HashSet;
-use std::ptr::null;
+use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::DataExchange::GetClipboardOwner;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowW, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect,
-    GetWindowTextLengthW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, PostMessageW,
-    SendMessageTimeoutW, SendNotifyMessageW, WindowFromPoint, ENDSESSION_CLOSEAPP, GA_ROOT, GWL_EXSTYLE,
-    SMTO_ABORTIFHUNG, WM_CLOSE, WM_ENDSESSION, WM_QUERYENDSESSION, WS_EX_TOOLWINDOW,
+    EnumWindows, FindWindowExW, FindWindowW, GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowLongW,
+    GetWindowRect, GetWindowTextLengthW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow,
+    IsWindowVisible, PostMessageW, SendMessageTimeoutW, SendNotifyMessageW, WindowFromPoint, ENDSESSION_CLOSEAPP,
+    GA_ROOT, GWL_EXSTYLE, SMTO_ABORTIFHUNG, WM_CLOSE, WM_ENDSESSION, WM_QUERYENDSESSION, WS_EX_TOOLWINDOW,
 };
 
 /// For the messages about ending: only this program ends, not the whole PC.
@@ -34,6 +34,23 @@ pub fn all() -> Vec<Window> {
 /// The numbers of all processes that have something on the screen.
 pub fn processes_on_screen() -> HashSet<u32> {
     all().into_iter().filter(|window| window.is_on_screen()).map(|window| window.process()).collect()
+}
+
+/// The numbers of all processes that have a window of this kind, by the name that programs give
+/// it. Far less work than to ask every window for its kind.
+pub fn processes_with(kind: &str) -> HashSet<u32> {
+    let kind = wide(kind);
+    let (mut found, mut last) = (HashSet::new(), null_mut());
+    loop {
+        let window = unsafe { FindWindowExW(null_mut(), last, kind.as_ptr(), null()) };
+        if !window.is_null() {
+            found.insert(Window(window).process());
+        } else if last.is_null() || unsafe { IsWindow(last) } != 0 {
+            return found;
+        }
+        // From the start again if the last one closed in the meantime.
+        last = window;
+    }
 }
 
 /// The window that the user works in. `None` while Windows waits for a program to take its
@@ -157,5 +174,20 @@ impl Window {
         let mut r = RECT::default();
         unsafe { GetWindowRect(self.0, &mut r) };
         r.right - r.left > 1 && r.bottom - r.top > 1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_every_process_with_a_kind_of_window() {
+        // Nearly every program with a window has one of these. Windows come and go meanwhile.
+        let kind = "IME";
+        let slowly = || all().into_iter().filter(|window| window.class() == kind).map(Window::process);
+        let (before, found, after) = (slowly().collect::<HashSet<_>>(), processes_with(kind), slowly());
+        assert!(after.filter(|process| before.contains(process)).all(|process| found.contains(&process)));
+        assert!(processes_with("No window is called this").is_empty());
     }
 }

@@ -37,7 +37,7 @@ impl WithWindows {
     fn look() -> Self {
         // Scripts for hotkeys and mouse buttons, also when they were made into a program.
         const HOTKEY_TOOL: &str = "AutoHotkey";
-        let mut with = WithWindows::default();
+        let mut with = WithWindows { hotkeys: windows::processes_with(HOTKEY_TOOL), ..Default::default() };
         for window in windows::all() {
             let process = window.process();
             if window.is_on_screen() {
@@ -45,9 +45,6 @@ impl WithWindows {
             }
             if window.is_on_taskbar() {
                 with.on_taskbar.insert(process);
-            }
-            if window.class() == HOTKEY_TOOL {
-                with.hotkeys.insert(process);
             }
         }
         with
