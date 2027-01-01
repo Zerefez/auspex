@@ -15,7 +15,7 @@ mod snapshot;
 #[cfg(target_os = "linux")]
 pub use popup::Popup;
 pub use shown::{Reading, Shown};
-pub use snapshot::{Problem, Snapshot};
+pub use snapshot::{Missing, Problem, Snapshot};
 
 use crate::design_system::tokens::size;
 use crate::design_system::{Side, Theme, Zoom};
@@ -51,7 +51,8 @@ pub enum Button {
     Hide,
     Settings,
     Back,
-    InstallDriver,
+    /// Installs the driver, or asks for the permission.
+    GetMissing,
     StartWithWindows,
     Theme(Theme),
     Zoom(Zoom),
@@ -86,7 +87,7 @@ pub struct Style {
     pub zoom: Zoom,
     pub shown: Shown,
     pub starts_with_windows: bool,
-    /// PawnIO is being installed right now.
+    /// The driver is being installed right now, or Linux asks for the password.
     pub installing: bool,
     pub update: update::Status,
     /// The topmost one that is visible in the list of programs.
@@ -157,16 +158,24 @@ mod tests {
     }
 
     #[test]
-    fn the_install_button_is_only_there_without_the_driver() {
+    fn the_button_is_only_there_while_something_is_missing() {
         let at = |view, problem| {
             let snapshot = Snapshot { problem, ..Default::default() };
             button_at(view, &snapshot, &List::default(), style(Shown::default()), 280.0, 90.0 + size::FLARE)
         };
-        assert_eq!(at(View::Open, Some(Problem::NoDriver)), Some(Button::InstallDriver));
-        assert_eq!(at(View::Open, Some(Problem::NoFanDriver)), Some(Button::InstallDriver));
+        assert_eq!(at(View::Open, Some(Problem::NoDriver)), Some(Button::GetMissing));
+        assert_eq!(at(View::Open, Some(Problem::NoFanDriver)), Some(Button::GetMissing));
         assert_eq!(at(View::Open, Some(Problem::NoCpuSensors)), None);
         assert_eq!(at(View::Open, None), None);
-        assert_ne!(at(View::Settings, Some(Problem::NoDriver)), Some(Button::InstallDriver));
+        assert_ne!(at(View::Settings, Some(Problem::NoDriver)), Some(Button::GetMissing));
+    }
+
+    #[test]
+    fn a_missing_permission_does_not_hide_a_problem() {
+        let snapshot =
+            Snapshot { problem: Some(Problem::NoCpuSensors), needs_power_permission: true, ..Default::default() };
+        assert_eq!(snapshot.missing(), Some(Missing::PowerPermission));
+        assert_eq!(snapshot.status().1, "No CPU temperature");
     }
 
     #[test]

@@ -22,16 +22,13 @@ Try the interactive preview at [zervitor.app](https://zervitor.app), read the [C
 
 Pausing programs needs Windows 11.
 
-**On Linux**, download `zervitor-linux-x64` from the [latest release](https://github.com/Zerefez/zervitor/releases/latest), which every version after 0.6.0 has. Then make it a program and start it:
+**On Linux**, paste this into a terminal:
 
 ```
-mkdir -p ~/.local/bin
-mv ~/Downloads/zervitor-linux-x64 ~/.local/bin/zervitor
-chmod +x ~/.local/bin/zervitor
-~/.local/bin/zervitor
+mkdir -p ~/.local/bin && cd ~/.local/bin && wget -O zervitor https://github.com/Zerefez/zervitor/releases/latest/download/zervitor-linux-x64 && chmod +x zervitor && setsid -f ./zervitor
 ```
 
-It does the same as on Windows, and needs no administrator rights. The [guide](docs/guide.md#on-linux) has the few differences.
+That is all. Zervitor opens, and from then on it is in your apps menu. It does the same as on Windows, and runs without administrator rights. Only the CPU power needs your password, once, if you want to see it. The file is in every release after 0.6.0. The [guide](docs/guide.md#on-linux) has the few differences.
 
 **With [Scoop](https://scoop.sh)**, which picks the right file by itself:
 

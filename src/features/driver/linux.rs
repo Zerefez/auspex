@@ -43,6 +43,9 @@ done
 
 const ASK_FOR_PASSWORD: &str = "pkexec";
 
+const NO_AGENT: &str =
+    "Your desktop can't ask for a password. Install a polkit agent, such as polkit-gnome, and try again.";
+
 /// Whether there is a counter, and a way to ask for the password of an administrator.
 pub fn is_possible() -> bool {
     let can_ask = || paths::programs().iter().any(|folder| folder.join(ASK_FOR_PASSWORD).exists());
@@ -88,7 +91,12 @@ fn as_administrator(script: &str) -> Result<bool> {
     match output.status.code() {
         Some(0) => Ok(true),
         Some(CLOSED) => Ok(false),
-        _ => Err(Error::other(String::from_utf8_lossy(&output.stderr).trim().to_string())),
+        _ => {
+            let why = String::from_utf8_lossy(&output.stderr);
+            // Every large desktop has one. Without it there is no window for the password.
+            let has_agent = !why.contains("authentication agent");
+            Err(Error::other(if has_agent { why.trim() } else { NO_AGENT }))
+        }
     }
 }
 

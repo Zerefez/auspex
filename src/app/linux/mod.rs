@@ -10,7 +10,9 @@ use super::message::{Message, Tell};
 use super::sampler::Sampler;
 use super::state::{Action, AWAY, HOVER};
 use crate::features::programs::Programs;
+use crate::features::startup;
 use crate::features::tray::{self, Choice, TrayIcon};
+use crate::features::update::own_program;
 use crate::platform::pause;
 use crate::platform::process::{self, OnlyCopy};
 use crate::platform::{Display, Host, Input};
@@ -73,6 +75,12 @@ fn try_run() -> Result<(), String> {
         Ok(None) => return Ok(()),
         Err(why) => return Err(format!("could not see whether it runs already: {why}")),
     };
+    // A program from a package is in the menu already, and one under development should not be.
+    if let Some(program) = own_program().filter(|_| !cfg!(debug_assertions)) {
+        if let Err(why) = startup::add_to_menu(&program) {
+            eprintln!("Zervitor: could not add it to the menu: {why}");
+        }
+    }
     let display = Arc::new(Display::open()?);
     let host = Host::open(&display)?;
     let (sender, inbox) = channel();
@@ -134,9 +142,7 @@ enum Next {
 
 impl App {
     fn run(mut self, inbox: &Receiver<Event>) {
-        if self.controller.should_offer_driver() {
-            self.ask_for_power();
-        }
+        self.controller.introduce();
         loop {
             let next_timer = self.hover_ends.into_iter().chain(self.away_ends).min();
             let event = match next_timer {
@@ -294,7 +300,8 @@ impl App {
                 result => self.report(UNINSTALL_FAILED, result),
             },
             Purpose::AllowPower if choice == 0 => self.controller.install_driver(),
-            Purpose::Uninstall | Purpose::AllowPower | Purpose::Notice => {}
+            Purpose::AllowPower => self.controller.leave_power_hidden(),
+            Purpose::Uninstall | Purpose::Notice => {}
         }
         Next::GoOn
     }
@@ -315,7 +322,8 @@ impl App {
     /// Opening something that Linux has closed for a reason needs a clear yes.
     fn ask_for_power(&mut self) {
         const WHY: &str = "Linux hides it, since a harmful program could use it to guess at passwords and keys. \
-                           If you allow it, every program that you start can read it, not only Zervitor.";
+                           If you allow it, every program that you start can read it, not only Zervitor.\n\n\
+                           Linux then asks for your password once, for the program /bin/sh.";
         let question = Popup::question("Show the power of your CPU?", WHY, &["Allow", "No"]);
         self.open_popup(question, Purpose::AllowPower, None);
     }

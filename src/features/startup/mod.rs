@@ -2,11 +2,15 @@
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+mod menu;
 #[cfg(windows)]
 mod windows;
 
 #[cfg(target_os = "linux")]
 pub use linux::{disable, enable, is_enabled};
+#[cfg(target_os = "linux")]
+pub use menu::{add_to_menu, remove_from_menu};
 #[cfg(windows)]
 pub use windows::{disable, enable, is_enabled, replace};
 

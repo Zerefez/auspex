@@ -17,16 +17,22 @@ pub enum Problem {
 }
 
 impl Problem {
-    pub fn needs_driver(self) -> bool {
-        matches!(self, Problem::NoDriver | Problem::NoFanDriver)
-    }
-
     pub fn title(self) -> &'static str {
         match self {
             Problem::NoDriver | Problem::NoFanDriver => "PawnIO is missing",
             Problem::NoCpuSensors => "No CPU temperature",
         }
     }
+}
+
+/// What the user can do something about, with a button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    Driver,
+    /// The same on a PC where the driver only helps with the motherboard fans.
+    FanDriver,
+    /// Linux doesn't show the power of the CPU without it.
+    PowerPermission,
 }
 
 /// All readings from one moment.
@@ -43,9 +49,18 @@ pub struct Snapshot {
     pub fans: BoardFans,
     /// Shown as the title when something is wrong with the widget itself.
     pub problem: Option<Problem>,
+    pub needs_power_permission: bool,
 }
 
 impl Snapshot {
+    pub fn missing(&self) -> Option<Missing> {
+        match self.problem {
+            Some(Problem::NoDriver) => Some(Missing::Driver),
+            Some(Problem::NoFanDriver) => Some(Missing::FanDriver),
+            _ => self.needs_power_permission.then_some(Missing::PowerPermission),
+        }
+    }
+
     fn power(&self) -> Power<'_> {
         Power { cpu: &self.cpu, gpu: &self.gpu }
     }

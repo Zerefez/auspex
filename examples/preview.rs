@@ -61,6 +61,7 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
         },
         fans: BoardFans { cpu: Some(604.0 + 1500.0 * busy), pump: Some(8727.0) },
         problem: None,
+        needs_power_permission: false,
     }
 }
 
@@ -144,6 +145,12 @@ fn main() {
         problem: Some(Problem::NoCpuSensors),
         ..no_driver.clone()
     };
+    let linux = Snapshot {
+        cpu: CpuReading { name: "Ryzen 7 9800X3D".into(), watts: None, ..no_driver.cpu.clone() },
+        problem: None,
+        needs_power_permission: true,
+        ..sample(0.0, (57.6, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)
+    };
     let states = [
         ("cool", sample(0.0, (57.6, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)),
         ("warm", sample(0.6, (81.1, Tone::Warm), (73.0, Tone::Cool), Tone::Cool)),
@@ -152,6 +159,7 @@ fn main() {
         ("nodriver", no_driver),
         ("nofandriver", no_fan_driver),
         ("arm", arm),
+        ("linux", linux),
     ];
     let few = Shown::default().toggled(Reading::Gpu).toggled(Reading::Fans);
     let one = [Reading::Cpu, Reading::Gpu, Reading::Fans, Reading::Memory].into_iter();

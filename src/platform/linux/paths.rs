@@ -19,10 +19,14 @@ pub fn runtime() -> Option<PathBuf> {
     absolute("XDG_RUNTIME_DIR")
 }
 
+/// Where programs put what belongs to this user.
+pub fn own_data() -> Option<PathBuf> {
+    absolute("XDG_DATA_HOME").or_else(|| Some(home()?.join(".local/share")))
+}
+
 /// Where the programs of this PC are described, the user's own first.
 pub fn data() -> Vec<PathBuf> {
-    let own = absolute("XDG_DATA_HOME").or_else(|| Some(home()?.join(".local/share")));
-    own.into_iter().chain(listed("XDG_DATA_DIRS", "/usr/local/share:/usr/share")).collect()
+    own_data().into_iter().chain(listed("XDG_DATA_DIRS", "/usr/local/share:/usr/share")).collect()
 }
 
 /// Where settings for all users are.

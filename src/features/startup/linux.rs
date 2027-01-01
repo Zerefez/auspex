@@ -5,14 +5,14 @@ use crate::platform::{paths, process};
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
-fn file() -> Result<PathBuf> {
+pub(super) fn autostart_file() -> Result<PathBuf> {
     let folder = paths::config().ok_or(Error::other("no home folder"))?;
     Ok(folder.join("autostart").join("zervitor.desktop"))
 }
 
 /// Some desktops keep the file and mark it when the user switches it off there.
 pub fn is_enabled() -> bool {
-    file().and_then(std::fs::read_to_string).is_ok_and(|text| is_on(&text))
+    autostart_file().and_then(std::fs::read_to_string).is_ok_and(|text| is_on(&text))
 }
 
 fn is_on(text: &str) -> bool {
@@ -21,7 +21,7 @@ fn is_on(text: &str) -> bool {
 }
 
 pub fn enable() -> Result<()> {
-    let file = file()?;
+    let file = autostart_file()?;
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -29,20 +29,24 @@ pub fn enable() -> Result<()> {
 }
 
 pub fn disable() -> Result<()> {
-    match std::fs::remove_file(file()?) {
+    match std::fs::remove_file(autostart_file()?) {
         Err(why) if why.kind() != ErrorKind::NotFound => Err(why),
         _ => Ok(()),
     }
 }
 
-fn entry(program: &Path) -> Result<String> {
-    let program = program.to_str().filter(|path| !path.contains(char::is_control));
-    let program = program.ok_or(Error::other("The folder of Zervitor has a name that can't be used here."))?;
+/// The part that the menu of the desktop needs too.
+pub(super) fn entry(program: &Path) -> Result<String> {
     Ok(format!(
         "[Desktop Entry]\nType=Application\nName=Zervitor\nComment=System monitor in the screen edge\n\
-         Exec={}\nTerminal=false\n",
-        quoted(program)
+         Icon=zervitor\nExec={}\nTerminal=false\n",
+        quoted(text_of(program)?)
     ))
+}
+
+pub(super) fn text_of(program: &Path) -> Result<&str> {
+    let text = program.to_str().filter(|path| !path.contains(char::is_control));
+    text.ok_or(Error::other("The folder of Zervitor has a name that can't be used here."))
 }
 
 /// The rules for `Exec` come on top of those for any text in such a file, which is why a

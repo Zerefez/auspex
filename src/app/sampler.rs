@@ -120,7 +120,9 @@ impl Shared {
 }
 
 struct Sensors {
+    /// Or the permission, where no driver is needed.
     has_driver: bool,
+    can_ask_for_permission: bool,
     tries_left: u32,
     cpu: CpuMonitor,
     gpu: GpuMonitor,
@@ -138,7 +140,8 @@ struct Sensors {
 impl Sensors {
     fn open() -> Self {
         Sensors {
-            has_driver: !driver::IS_NEEDED || driver::is_installed(),
+            has_driver: driver::is_installed(),
+            can_ask_for_permission: !driver::IS_NEEDED && driver::is_possible(),
             tries_left: 0,
             cpu: CpuMonitor::open(),
             fans: FanMonitor::open(),
@@ -170,7 +173,7 @@ impl Sensors {
     }
 
     fn problem(&self) -> Option<Problem> {
-        match (self.has_driver, self.cpu.works()) {
+        match (self.has_driver || !driver::IS_NEEDED, self.cpu.works()) {
             (true, true) => None,
             (false, _) if cpu::is_supported() => Some(Problem::NoDriver),
             (false, _) if driver::is_possible() => Some(Problem::NoFanDriver),
@@ -211,6 +214,7 @@ impl Sensors {
             cpu: self.cpu.read(with_numbers),
             gpu,
             has_built_in_gpu: self.has_built_in_gpu,
+            needs_power_permission: self.can_ask_for_permission && !self.has_driver,
             built_in_gpu: self.read_built_in_gpu(wanted.built_in_gpu, load),
             memory: self.memory.read(),
             fans: self.speeds.clone(),

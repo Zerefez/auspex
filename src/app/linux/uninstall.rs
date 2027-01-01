@@ -21,6 +21,7 @@ pub fn run() -> Result<()> {
     // First, because the user can still change their mind here.
     driver::uninstall()?;
     startup::disable()?;
+    startup::remove_from_menu()?;
     // What the user has closed would otherwise never start again. Paused programs wake by
     // themselves as soon as Zervitor ends.
     programs::start_all_again(files::programs());

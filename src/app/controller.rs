@@ -152,6 +152,13 @@ impl Controller {
     }
 
     /// From design to screen pixels, for the page that is open now.
+    /// What to draw. Whoever has said no is not asked with every look at the panel.
+    fn snapshot(&self) -> Snapshot {
+        let mut snapshot = self.sampler.latest();
+        snapshot.needs_power_permission &= !self.settings.driver_offered && self.settings.shown.has(Reading::Power);
+        snapshot
+    }
+
     fn scale(&self, snapshot: &Snapshot) -> f32 {
         let zoom = if self.state.view == View::Hidden { 1.0 } else { self.settings.zoom.factor() };
         let height = widget::height(self.state.view, snapshot, self.settings.shown);
@@ -174,7 +181,7 @@ impl Controller {
     }
 
     fn draw(&mut self) -> bool {
-        let snapshot = self.sampler.latest();
+        let snapshot = self.snapshot();
         let style = self.style(&snapshot);
         let picture = widget::render(self.state.view, &snapshot, &self.programs.list(), style);
         let hidden = self.state.view == View::Hidden;
@@ -233,7 +240,7 @@ impl Controller {
     pub fn release(&mut self, x: i32, y: i32) -> std::io::Result<()> {
         let Some(press) = self.press.take() else { return Ok(()) };
         if press.was_click() {
-            let snapshot = self.sampler.latest();
+            let snapshot = self.snapshot();
             let style = self.style(&snapshot);
             let (x_design, y_design) = (x as f32 / style.scale, y as f32 / style.scale);
             self.click(button_at(self.state.view, &snapshot, &self.programs.list(), style, x_design, y_design), y)
@@ -245,8 +252,11 @@ impl Controller {
 
     fn click(&mut self, button: Option<Button>, y: i32) -> std::io::Result<()> {
         match button {
-            Some(Button::InstallDriver) => {
+            Some(Button::GetMissing) => {
+                #[cfg(windows)]
                 self.install_driver();
+                #[cfg(target_os = "linux")]
+                self.ask_for_power();
                 return Ok(());
             }
             Some(Button::Restart) => {
@@ -298,8 +308,8 @@ impl Controller {
                 self.tell_sampler();
                 // Whoever has said no before gets another chance this way.
                 #[cfg(target_os = "linux")]
-                if reading == Reading::Power && self.settings.shown.has(reading) && self.could_allow_power() {
-                    (self.tell)(Message::AskForPower);
+                if reading == Reading::Power && self.settings.shown.has(reading) {
+                    self.ask_for_power();
                 }
             }
             other => {
@@ -321,7 +331,7 @@ impl Controller {
 
     fn scroll(&mut self, rows: isize) {
         if self.state.view == View::Programs {
-            let snapshot = self.sampler.latest();
+            let snapshot = self.snapshot();
             self.first_row = widget::scroll(&snapshot, &self.programs.list(), self.style(&snapshot), rows);
             self.redraw();
         }
@@ -339,7 +349,7 @@ impl Controller {
     /// Keeps what is at `y`, in screen pixels from the top of the widget, where it is. The
     /// user can then try the sizes without following the buttons.
     fn resize(&mut self, zoom: Zoom, y: i32) {
-        let snapshot = self.sampler.latest();
+        let snapshot = self.snapshot();
         let (top, _) = self.stage.edges(self.spot());
         let before = self.scale(&snapshot);
         self.settings.zoom = zoom;
@@ -347,7 +357,8 @@ impl Controller {
         self.held_top = Some(top + y - y_after.round() as i32);
     }
 
-    /// True once, on a PC without the driver or the permission.
+    /// True once, on a PC without the driver.
+    #[cfg(windows)]
     pub fn should_offer_driver(&mut self) -> bool {
         if self.settings.driver_offered || !driver::is_possible() || driver::is_installed() {
             return false;
@@ -357,9 +368,28 @@ impl Controller {
         true
     }
 
+    /// Opens the widget at its very first start. Nobody would look for a thin strip.
     #[cfg(target_os = "linux")]
-    fn could_allow_power(&self) -> bool {
-        self.driver_setup.is_none() && driver::is_possible() && !driver::is_installed()
+    pub fn introduce(&mut self) {
+        if !self.settings_file.exists() {
+            self.save_settings();
+            self.act(Action::AskedToOpen);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn ask_for_power(&self) {
+        if self.driver_setup.is_none() && driver::is_possible() && !driver::is_installed() {
+            (self.tell)(Message::AskForPower);
+        }
+    }
+
+    /// The user does not want to see the power of the CPU.
+    #[cfg(target_os = "linux")]
+    pub fn leave_power_hidden(&mut self) {
+        self.settings.driver_offered = true;
+        self.save_settings();
+        self.redraw();
     }
 
     pub fn install_driver(&mut self) {

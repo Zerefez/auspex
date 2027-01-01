@@ -64,7 +64,9 @@ Good to know:
 
 ## On Linux
 
-Every release after 0.6.0 has `zervitor-linux-x64`, for 64-bit Intel and AMD processors and distributions from 2022 or later. For others, [build it yourself](development.md#build). Put the file where it can stay before you turn on **Start at sign-in**. It needs X11. On Wayland it runs through XWayland, which most desktops have.
+Every release after 0.6.0 has `zervitor-linux-x64`, for 64-bit Intel and AMD processors and distributions from 2022 or later. For others, [build it yourself](development.md#build). The line in the [readme](../README.md#install) downloads and starts it. Without `wget`, use `curl -fLo` in place of `wget -O`.
+
+At its first start, Zervitor opens once, so you see where it is, and adds itself to the apps menu. If you move the file, start it once from its new place, and the menu and **Start at sign-in** follow. It needs X11. On Wayland it runs through XWayland, which most desktops have.
 
 It does the same as on Windows. This is different:
 
@@ -80,7 +82,7 @@ It does the same as on Windows. This is different:
 | GPU | NVIDIA through its own driver, AMD and Intel through the kernel. Intel gives no load. A laptop's separate card is not woken up, and is read only every 15 seconds while it has nothing to do, so it can fall asleep |
 | CPU fan and pump | Fans that the kernel has a name for. Otherwise Nuvoton and ITE chips, as on Windows. Many boards first need the module `nct6775` or `it87` |
 
-**CPU power:** Linux keeps it to administrators, since a harmful program could [use it to guess at passwords and keys](https://platypusattack.com). Zervitor asks once whether to show it. If you allow it, every program that you start can read it, but not those of other users. To be asked again, turn **Power** off and on in Settings.
+**CPU power:** Linux keeps it to administrators, since a harmful program could [use it to guess at passwords and keys](https://platypusattack.com). Zervitor doesn't ask for it at the start. Click **Allow** at the top of the panel if you want to see it, and Linux asks for your password once, for the program `/bin/sh`. That adds one rule, `/etc/udev/rules.d/70-zervitor.rules`, which lasts through restarts and updates. Every program that you start can then read the CPU power, but not those of other users. If you click **No**, the question goes away. To be asked again, turn **Power** off and on in Settings.
 
 **Programs:**
 
@@ -90,7 +92,7 @@ It does the same as on Windows. This is different:
 - If Zervitor ends for any reason, a small second process, `wake-guard`, wakes everything that is paused. Should both be killed at once, the next start of Zervitor does it.
 - Wayland tells nobody which windows are open. Such a program shows "May be in use", and can be paused while you look at it, which ends with the next click or key in it. Before closing it, Zervitor asks to confirm with **End**, since the program can't offer to save.
 
-The settings and what you picked are in `~/.config/zervitor`. **Uninstall** removes them, the start at sign-in, the access to the CPU power, and the program itself if it is in your home folder.
+The settings and what you picked are in `~/.config/zervitor`. **Uninstall** removes them, the entry in the apps menu, the start at sign-in, the access to the CPU power, and the program itself if it is in your home folder.
 
 ## Safety
 
