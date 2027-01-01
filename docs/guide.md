@@ -64,7 +64,7 @@ Good to know:
 
 ## On Linux
 
-Every release from 0.7.0 on has `zervitor-linux-x64`, for 64-bit Intel and AMD processors and distributions from 2022 or later. For others, [build it yourself](development.md#build). The line in the [readme](../README.md#install) downloads and starts it. Without `wget`, use `curl -fLo` in place of `wget -O`.
+Every release from 0.7.0 on has `zervitor-linux-x64`, for 64-bit Intel and AMD processors and distributions from 2022 or later. For others, [build it yourself](development.md#build). The line in the [readme](../README.md#linux) downloads and starts it. Without `wget`, use `curl -fLo` in place of `wget -O`.
 
 At its first start, Zervitor opens once, so you see where it is, and adds itself to the apps menu. If you move the file, start it once from its new place, and the menu and **Start at sign-in** follow. It needs X11. On Wayland it runs through XWayland, which most desktops have.
 
