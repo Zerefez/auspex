@@ -1,4 +1,4 @@
-use crate::features::{programs, startup};
+use crate::features::startup;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
@@ -22,7 +22,7 @@ pub struct Checked {
 
 /// From top to bottom, each with its text and whether it has a tick.
 pub fn items(checked: &Checked) -> Vec<(Choice, &'static str, bool)> {
-    let mut items = vec![
+    vec![
         (Choice::ShowOrHide, if checked.open { "Hide" } else { "Open" }, false),
         (Choice::Programs, "Programs", false),
         (Choice::Settings, "Settings", false),
@@ -31,7 +31,5 @@ pub fn items(checked: &Checked) -> Vec<(Choice, &'static str, bool)> {
         (Choice::StartWithWindows, startup::NAME, checked.start_with_windows),
         (Choice::Restart, "Restart", false),
         (Choice::Quit, "Quit", false),
-    ];
-    items.retain(|(choice, ..)| *choice != Choice::Programs || programs::ARE_SUPPORTED);
-    items
+    ]
 }

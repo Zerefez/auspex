@@ -36,6 +36,23 @@ pub fn start_again() -> Error {
     }
 }
 
+/// Starts a program that has nothing to do with this one any more, as if the desktop had done it.
+pub fn start(command: &[String]) -> Result<()> {
+    if command.is_empty() {
+        return Err(Error::other("There is nothing to start."));
+    }
+    // It ends at once, and leaves the program to whoever looks after those without a parent.
+    let mut starter = std::process::Command::new("setsid");
+    starter.arg("--fork").arg("--").args(command).current_dir(super::paths::home().unwrap_or("/".into()));
+    let nothing = std::process::Stdio::null;
+    let status = starter.stdin(nothing()).stdout(nothing()).stderr(nothing()).status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::other("It could not be started."))
+    }
+}
+
 /// Held by the only copy of this program that shows the widget on a screen.
 pub struct OnlyCopy(UnixListener);
 

@@ -1,7 +1,7 @@
 //! What to call a program in the list.
 
 use super::path::file_name;
-use super::rules::better_name;
+use super::system::better_name;
 use super::Part;
 use crate::design_system::Canvas;
 
@@ -23,7 +23,7 @@ pub fn name(part: &Part) -> String {
     letters.next().map_or("Unnamed".into(), |first| first.to_uppercase().chain(letters).collect())
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 

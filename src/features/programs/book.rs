@@ -26,7 +26,7 @@ pub struct Closed {
 
 impl Closed {
     /// Switches on again whatever was switched off for it.
-    pub fn start_with_windows(&self) {
+    pub fn start_again(&self) {
         // One that is gone was removed with its program, or by the user.
         self.switched_off.iter().for_each(|entry| drop(entry.switch_on()));
     }
@@ -155,6 +155,9 @@ fn from_hex(text: &str) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
 
+    const ONE: Place = Place::ALL[0];
+    const OTHER: Place = Place::ALL[1];
+
     fn entry(place: Place, name: &str, note: &[u8]) -> Entry {
         Entry { place, name: name.into(), note: note.into() }
     }
@@ -170,7 +173,7 @@ mod tests {
         book.mark(Marked { key: r"c:\new.exe".into(), files: Vec::new() });
         let entries = Place::ALL.map(|place| entry(place, r"\Any Name", &[2, 0, 255]));
         book.close(closed("a", entries.into()));
-        book.close(closed("b", vec![entry(Place::Task, "No note", &[])]));
+        book.close(closed("b", vec![entry(OTHER, "No note", &[])]));
         book.close(closed("c", Vec::new()));
         let again = Book::parse(&book.to_text());
         assert_eq!((again.marked, again.closed), (book.marked, book.closed));
@@ -180,21 +183,21 @@ mod tests {
     fn nonsense_is_left_out() {
         let text = "hello\n\npause\noff\tstore\tToo early\t\nclosed\ta\tA\tstart\n\
                     off\tnowhere\tX\t\noff\tstore\tY\tzz\noff\tstore\tZ\t0\noff\tstore\tGood\t\n";
-        let book = Book::parse(text);
+        let book = Book::parse(&text.replace("store", ONE.name()));
         assert!(book.marked.is_empty());
         assert_eq!(book.closed.len(), 1);
-        assert_eq!(book.closed[0].switched_off, [entry(Place::Store, "Good", &[])]);
+        assert_eq!(book.closed[0].switched_off, [entry(ONE, "Good", &[])]);
     }
 
     #[test]
     fn closing_twice_keeps_how_it_was_at_first() {
         let mut book = Book::default();
-        book.close(closed("a", vec![entry(Place::UserRun, "A", &[2])]));
+        book.close(closed("a", vec![entry(ONE, "A", &[2])]));
         // It came back and was switched on again, by itself or by the user.
-        let again = vec![entry(Place::UserRun, "A", &[6]), entry(Place::Task, "A", &[])];
+        let again = vec![entry(ONE, "A", &[6]), entry(OTHER, "A", &[])];
         book.close(closed("a", again));
         assert_eq!(book.closed.len(), 1);
-        assert_eq!(book.closed[0].switched_off, [entry(Place::UserRun, "A", &[2]), entry(Place::Task, "A", &[])]);
+        assert_eq!(book.closed[0].switched_off, [entry(ONE, "A", &[2]), entry(OTHER, "A", &[])]);
         assert!(book.forget("a").is_some() && book.forget("a").is_none());
     }
 

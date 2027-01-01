@@ -5,11 +5,13 @@ mod popup;
 mod uninstall;
 
 use super::controller::Controller;
+use super::files;
 use super::message::{Message, Tell};
 use super::sampler::Sampler;
 use super::state::{Action, AWAY, HOVER};
 use crate::features::programs::Programs;
 use crate::features::tray::{self, Choice};
+use crate::platform::pause;
 use crate::platform::process::{self, OnlyCopy};
 use crate::platform::{Display, Host, Input};
 use crate::widget::{Popup, View};
@@ -49,8 +51,12 @@ enum Event {
     ScreenGone,
 }
 
-/// Runs the widget until it is closed. A second copy opens the first one instead.
+/// Runs the widget until it is closed. A second copy opens the first one instead, and one that
+/// Zervitor has started as a guard only looks after the paused programs.
 pub fn run() {
+    if std::env::args().nth(1).as_deref() == Some(pause::GUARD) {
+        return pause::guard();
+    }
     if let Err(why) = try_run() {
         eprintln!("Zervitor: {why}");
         std::process::exit(1);
@@ -79,11 +85,12 @@ fn try_run() -> Result<(), String> {
         let _ = sender.send(Event::ScreenGone);
     });
 
-    let on_reading = tell.clone();
+    let (on_reading, on_programs) = (tell.clone(), tell.clone());
     let sampler = Sampler::start(move || on_reading(Message::Reading));
+    let programs = Programs::start(files::programs(), move || on_programs(Message::Programs));
     let app = App {
         window: host.window(),
-        controller: Controller::new(host, tell, sampler, Programs),
+        controller: Controller::new(host, tell, sampler, programs),
         display,
         popup: None,
         is_mouse_inside: false,
@@ -156,6 +163,7 @@ impl App {
     fn message(&mut self, message: Message) -> Next {
         match message {
             Message::Reading => self.controller.refresh(),
+            Message::Programs => self.controller.programs_changed(),
             Message::DriverDone => drop(self.controller.driver_done()),
             Message::UpdateDone => drop(self.controller.update_done()),
             Message::Restart => {

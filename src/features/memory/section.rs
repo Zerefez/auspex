@@ -5,7 +5,7 @@ use crate::design_system::{icons, Canvas, Palette, Tone};
 use crate::features::cell::alert_for;
 use crate::features::format::number;
 use crate::features::gpu::GpuReading;
-use crate::features::{programs, Cell, Section};
+use crate::features::{Cell, Section};
 
 const HEIGHT: f32 = 84.0;
 const GAP: f32 = 20.0;
@@ -70,9 +70,7 @@ impl Section for Memory<'_> {
     fn draw(&self, c: &mut Canvas, y: f32) {
         let p = background(c, y, size::PANEL_WIDTH, HEIGHT, self.ram.tone);
         let fill = fraction(self.ram.percent(), 100.0);
-        if programs::ARE_SUPPORTED {
-            arrow(c, y, &p);
-        }
+        arrow(c, y, &p);
         let Some((used, total)) = self.vram() else {
             let note = self.ram.installed.map_or(String::new(), |gib| format!("of {gib:.0} GB"));
             value_with_note(c, y + 36.0, "RAM", &number(self.ram.used, 1, ""), &note, &p);

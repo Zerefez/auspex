@@ -115,7 +115,6 @@ impl Controller {
     }
 
     /// The list of programs has changed.
-    #[cfg(windows)]
     pub fn programs_changed(&mut self) {
         if self.state.view == View::Programs {
             self.redraw();

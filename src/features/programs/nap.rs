@@ -1,5 +1,6 @@
 //! Pausing a whole program, with all its parts.
 
+use super::eyes::Sight;
 use super::family::Family;
 use super::wake::AWAY;
 use super::Part;
@@ -23,6 +24,16 @@ pub struct Nap {
     same_files: Vec<u32>,
     /// Whether the mouse and the keyboard were seen to work since it is paused.
     pub is_tried: bool,
+}
+
+/// Why to wake a program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Want {
+    /// The user is at one of its windows.
+    ByUser,
+    /// Something waits for it, which may not matter to the user. Windows has no way to tell.
+    #[allow(dead_code)]
+    Perhaps,
 }
 
 /// Why a program is still awake.
@@ -86,9 +97,12 @@ impl Nap {
         input::delay() > TOO_SLOW
     }
 
-    /// Something else has put a window of it on the screen, which it can't have done itself.
-    pub fn is_on_screen(&self) -> bool {
-        self.windows.iter().any(|window| window.is_on_screen())
+    /// Whether the user has come to it.
+    pub fn is_wanted(&self, sight: &Sight) -> Option<Want> {
+        // Something else can have put a window of it on the screen, but not it itself.
+        let is_on_screen = || self.windows.iter().any(|window| window.is_on_screen());
+        let is_in_front = sight.in_front.is_some_and(|process| self.has(process));
+        (is_in_front || is_on_screen()).then_some(Want::ByUser)
     }
 
     /// Whether it was started once more, or is gone. `same_files` are the processes that have
@@ -98,7 +112,7 @@ impl Nap {
         same_files.iter().any(is_new) || !same_files.iter().any(|process| self.has(*process))
     }
 
-    pub fn has(&self, process: u32) -> bool {
+    fn has(&self, process: u32) -> bool {
         self.parts.iter().any(|(number, _)| *number == process)
     }
 }

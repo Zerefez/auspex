@@ -3,22 +3,22 @@
 
 use super::autostart;
 use super::book::{Book, Closed, Marked};
-use super::close::{close, Ending};
+use super::close::{close, open_again, Ending};
 use super::command::Command;
+use super::eyes::{self, Eyes, Glance};
 use super::family::{families, Family, Starter};
 use super::list::{List, Row, Status, Wish};
 use super::name::name;
-use super::nap::{Awake, Nap};
+use super::nap::{Awake, Nap, Want};
 use super::order::{keep_places, sort};
 use super::rules::Limits;
 use super::scan::Scanner;
-use super::wake::{Front, Lookout, Wait, AWAY};
+use super::system::SIGN_IN;
+use super::wake::{Lookout, Wait, AWAY};
 use super::{Part, Use};
 use crate::features::memory;
 use crate::platform::pause::Pauser;
-use crate::platform::windows::{self, Window};
-use crate::platform::{input, process, processes, screen, thread};
-use std::cell::OnceCell;
+use crate::platform::thread;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -85,44 +85,13 @@ impl Programs {
 }
 
 fn is_anyone_there() -> bool {
-    input::idle_time() < AWAY
+    eyes::idle_time() < AWAY
 }
 
 /// What a marked program does at the moment.
 enum State {
     Awake(Wait),
     Asleep(Nap),
-}
-
-/// What the user is about to do. Windows goes through all of its windows to find one, so
-/// this keeps what it has found.
-#[derive(Default)]
-struct Eyes {
-    taskbar: Option<Window>,
-    pointer: Option<(i32, i32)>,
-    is_pointer_at_shell: bool,
-}
-
-impl Eyes {
-    fn front(&mut self, window: Option<Window>) -> Front {
-        // It is another one after File Explorer has started again.
-        self.taskbar = self.taskbar.filter(|taskbar| taskbar.exists()).or_else(windows::taskbar);
-        match window {
-            _ if self.taskbar.is_some_and(Window::is_hanging) => Front::Hangs,
-            None => Front::Nothing,
-            Some(window) if window.is_hanging() => Front::Hangs,
-            Some(window) if window.is_shell() => Front::Shell,
-            Some(_) => Front::Program,
-        }
-    }
-
-    fn is_pointer_at_shell(&mut self) -> bool {
-        let pointer = input::pointer();
-        if self.pointer.replace(pointer) != Some(pointer) {
-            self.is_pointer_at_shell = windows::at(pointer).is_some_and(Window::is_shell);
-        }
-        self.is_pointer_at_shell
-    }
 }
 
 struct Worker<F> {
@@ -169,7 +138,7 @@ impl<F: Fn()> Worker<F> {
             is_harmless: HashMap::new(),
             closing: HashMap::new(),
             just_closed: HashMap::new(),
-            eyes: Eyes::default(),
+            eyes: Default::default(),
             lookout: Lookout::default(),
             is_shown: false,
             is_shutting_down: false,
@@ -240,9 +209,9 @@ impl<F: Fn()> Worker<F> {
             Command::Pick(key, wish) => self.pick(key, wish, now),
             Command::End(key) => self.close(&key, false),
             Command::Undo(key) => {
-                if let Some(closed) = self.start_with_windows(&key) {
+                if let Some(closed) = self.start_again(&key) {
                     // If that fails, it still starts the next time that the user signs in.
-                    let _ = process::open_as_user(&closed.start);
+                    let _ = open_again(&closed.start);
                 }
                 self.save();
                 self.next_scan = now;
@@ -286,7 +255,7 @@ impl<F: Fn()> Worker<F> {
         if entries.is_empty() || is_written && entries.iter().all(|entry| entry.switch_off().is_ok()) {
             return true;
         }
-        if let Some(closed) = self.start_with_windows(&key) {
+        if let Some(closed) = self.start_again(&key) {
             self.book.close(Closed { switched_off: Vec::new(), ..closed });
             self.save();
         }
@@ -294,9 +263,9 @@ impl<F: Fn()> Worker<F> {
     }
 
     /// Switches on again whatever was switched off for this program.
-    fn start_with_windows(&mut self, key: &str) -> Option<Closed> {
+    fn start_again(&mut self, key: &str) -> Option<Closed> {
         let closed = self.book.forget(key)?;
-        closed.start_with_windows();
+        closed.start_again();
         Some(closed)
     }
 
@@ -306,10 +275,10 @@ impl<F: Fn()> Worker<F> {
             Wish::Keep => {
                 self.states.remove(&key);
                 self.book.unmark(&key);
-                self.start_with_windows(&key);
+                self.start_again(&key);
             }
             Wish::Pause => {
-                self.start_with_windows(&key);
+                self.start_again(&key);
                 if !matches!(self.states.get(&key), Some(State::Asleep(_))) {
                     self.states.insert(key.clone(), State::Awake(Wait::none(now)));
                 }
@@ -344,7 +313,7 @@ impl<F: Fn()> Worker<F> {
         self.closing.insert(key.into(), Status::Closing);
         let worker = self.own.clone();
         std::thread::spawn(move || {
-            // Windows can't tell any more once it has ended.
+            // Nobody can tell any more once it has ended.
             closed.start = parts.iter().find_map(Part::start).unwrap_or_default();
             let ending = close(&parts, ask);
             if ending == Ending::Ended {
@@ -399,7 +368,7 @@ impl<F: Fn()> Worker<F> {
     fn try_out_late(&mut self, now: Instant) {
         let is_untried = |state: &State| matches!(state, State::Asleep(nap) if !nap.is_tried);
         let untried: Vec<_> = self.states.iter_mut().filter(|(_, state)| is_untried(state)).collect();
-        if untried.is_empty() || screen::mouse_is_down() || !Nap::can_try() {
+        if untried.is_empty() || eyes::mouse_is_down() || !Nap::can_try() {
             return;
         }
         let holds_up_input = Nap::holds_up_input();
@@ -428,41 +397,28 @@ impl<F: Fn()> Worker<F> {
     }
 
     fn can_pause_now(&self) -> bool {
-        let idle = input::idle_time();
-        idle >= MOUSE_RESTS && !screen::mouse_is_down() && self.lookout.is_calm(idle)
+        let idle = eyes::idle_time();
+        idle >= MOUSE_RESTS && !eyes::mouse_is_down() && self.lookout.is_calm(idle)
     }
 
     /// Wakes what the user goes to, and everything if that is not clear.
     fn watch(&mut self, now: Instant) {
-        let window = windows::in_front();
-        let (front, is_pointer_at_shell) = (self.eyes.front(window), self.eyes.is_pointer_at_shell());
-        let is_alarm = self.lookout.sees(front, is_pointer_at_shell, input::idle_time(), now);
-        let in_front = window.map(|window| window.process());
-        self.wake(now, |nap| {
-            let is_wanted = nap.is_on_screen() || in_front.is_some_and(|process| nap.has(process));
-            let on_suspicion = || is_alarm.then(|| Wait::after_false_alarm(now));
-            is_wanted.then(|| Wait::after_use(now)).or_else(on_suspicion)
+        let sight = self.eyes.look();
+        let is_alarm = self.lookout.sees(sight.front, sight.is_pointer_at_shell, eyes::idle_time(), now);
+        self.wake(now, |nap| match nap.is_wanted(&sight) {
+            Some(Want::ByUser) => Some(Wait::after_use(now)),
+            Some(Want::Perhaps) => Some(Wait::after_false_alarm(now)),
+            None => is_alarm.then(|| Wait::after_false_alarm(now)),
         });
     }
 
     /// Sees which marked programs run and are on the screen, for as little work as possible.
     fn glance(&mut self, now: Instant) {
-        let mut files = Vec::new();
+        let glance = Glance::at(&self.book.marked);
         for (place, marked) in self.book.marked.iter().enumerate() {
-            files.extend(marked.files.iter().map(|file| (file.as_str(), place)));
-        }
-        let names: Vec<_> = files.iter().map(|(name, _)| *name).collect();
-        let running = processes::with_file_names(&names);
-        let on_screen = OnceCell::new();
-        let is_on_screen = |process: &u32| on_screen.get_or_init(windows::processes_on_screen).contains(process);
-        for (place, marked) in self.book.marked.iter().enumerate() {
-            let own = running.iter().filter(|(_, name)| files[*name].1 == place).map(|(number, _)| *number);
-            let own: Vec<_> = own.collect();
             let is_used = match self.states.get(&marked.key) {
-                Some(State::Asleep(nap)) => nap.is_over(&own),
-                // Its files are not known before the first scan.
-                Some(State::Awake(_)) if marked.files.is_empty() => false,
-                Some(State::Awake(_)) => own.is_empty() || own.iter().any(is_on_screen),
+                Some(State::Asleep(nap)) => glance.is_over(place, nap),
+                Some(State::Awake(_)) => glance.is_used(place, marked),
                 None => false,
             };
             if is_used {
@@ -584,7 +540,7 @@ impl<F: Fn()> Worker<F> {
             _ if is_harmful && matches!(used_for, Use::Nothing | Use::Busy) => Status::CantPause,
             _ if was_closed && used_for != Use::OnScreen => match family.starter {
                 Starter::User => Status::Runs(used_for),
-                Starter::SignIn => Status::Back(Some("Windows".into())),
+                Starter::SignIn => Status::Back(Some(SIGN_IN.into())),
                 Starter::Program(starter) => Status::Back(Some(name(starter))),
                 Starter::Unknown => Status::Back(None),
             },
@@ -603,7 +559,7 @@ impl<F: Fn()> Worker<F> {
             wish,
             status,
             can_pause: self.pauser.is_some() && limits == Limits::None && !is_harmful,
-            can_close: matches!(used_for, Use::Nothing | Use::Busy | Use::Clipboard),
+            can_close: matches!(used_for, Use::Nothing | Use::Unknown | Use::Busy | Use::Clipboard),
         }
     }
 }
@@ -621,14 +577,5 @@ impl Closed {
             can_pause: false,
             can_close: false,
         }
-    }
-}
-
-impl Part {
-    /// What to open to start it again. `None` if it has ended.
-    fn start(&self) -> Option<String> {
-        let process = processes::open(self.id, 0)?;
-        let from_store = processes::store_name(&process).map(|name| format!(r"shell:AppsFolder\{name}"));
-        from_store.or_else(|| processes::traits(&process).map(|traits| traits.path))
     }
 }

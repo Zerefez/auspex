@@ -2,17 +2,9 @@
 //!
 //!     cargo run --example programs
 
-#[cfg(windows)]
 use std::time::{Duration, Instant};
-#[cfg(windows)]
 use zervitor::features::programs::{families, start_entries, Entry, Family, Limits, Part, Scanner};
 
-#[cfg(not(windows))]
-fn main() {
-    eprintln!("Zervitor does not look after programs here yet.");
-}
-
-#[cfg(windows)]
 fn main() {
     let mut scanner = Scanner::default();
     let start = Instant::now();
@@ -36,6 +28,7 @@ fn main() {
             (any(|part| part.privileged), " administrator"),
             (any(|part| part.critical), " critical"),
             (any(|part| part.has_hotkeys), " hotkeys"),
+            (any(|part| part.hides_windows), " hides windows"),
             (!started.is_empty(), " started others"),
         ];
         let facts: String = facts.into_iter().filter(|(is, _)| *is).map(|(_, text)| text).collect();

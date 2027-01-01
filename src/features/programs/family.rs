@@ -2,42 +2,11 @@
 
 use super::autostart::Traces;
 use super::name::name;
-use super::path::{file_name, is_part_of, is_steam_game, key};
+use super::path::{file_name, is_part_of, key};
 use super::rules::{self, Limits};
+use super::system::{is_steam_game, DESKTOP, LAUNCHERS, OPENERS, SHELLS, STEAM_ITSELF};
 use super::{Part, Use};
 use std::collections::HashMap;
-
-/// What starts programs for the user or for Windows, and has nothing to do with them after.
-const LAUNCHERS: [&str; 9] = [
-    "explorer.exe",
-    "sihost.exe",
-    "svchost.exe",
-    "services.exe",
-    "userinit.exe",
-    "winlogon.exe",
-    "wininit.exe",
-    "taskhostw.exe",
-    "runtimebroker.exe",
-];
-
-/// A program with one of these runs commands. Nobody but the user knows whether they matter.
-/// "conhost.exe" is not here, since it also comes with any helper that has no window.
-const SHELLS: [&str; 10] = [
-    "cmd.exe",
-    "powershell.exe",
-    "pwsh.exe",
-    "bash.exe",
-    "zsh.exe",
-    "fish.exe",
-    "nu.exe",
-    "wsl.exe",
-    "openconsole.exe",
-    "windowsterminal.exe",
-];
-
-/// They open pages for any program, which does not need them after that.
-const BROWSERS: [&str; 7] =
-    ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe"];
 
 /// From this on, a program in the background does real work: a part of one processor core, and
 /// bytes a second.
@@ -62,7 +31,7 @@ pub struct Family<'a> {
 pub enum Starter<'a> {
     /// From the taskbar, the start menu or a folder.
     User,
-    /// Windows, when the user signed in.
+    /// The desktop, when the user signed in.
     SignIn,
     Program(&'a Part),
     Unknown,
@@ -107,7 +76,7 @@ impl<'a> Origins<'a> {
         /// Windows takes its time with what starts at sign-in. In steps of 100 ns.
         const SIGN_IN: u64 = 3 * 60 * 10_000_000;
         match self.parent(root) {
-            Some(shell) if shell.is_named(&["explorer.exe"]) => {
+            Some(shell) if shell.is_named(DESKTOP) => {
                 let is_early = root.id.started - shell.id.started < SIGN_IN;
                 if is_early {
                     Starter::SignIn
@@ -122,7 +91,7 @@ impl<'a> Origins<'a> {
 }
 
 fn is_launcher(part: &Part) -> bool {
-    part.is_service || part.is_named(&LAUNCHERS)
+    part.is_service || part.is_named(LAUNCHERS)
 }
 
 /// All programs of the user, without the services of Windows. Those with the keys in `known`
@@ -155,8 +124,8 @@ pub fn families<'a>(all: &'a [Part], known: &'a [&'a str]) -> Vec<Family<'a>> {
 fn add_started<'a>(families: &mut [Family<'a>], all: &'a [Part], origins: &Origins<'a>) {
     let parts = families.iter().enumerate().flat_map(|(i, family)| family.parts.iter().map(move |part| (part.id, i)));
     let family_of: HashMap<_, _> = parts.collect();
-    let steam = families.iter().position(|family| family.parts.iter().any(|part| part.is_named(&["steam.exe"])));
-    for part in all.iter().filter(|part| part.on_taskbar && !part.is_named(&BROWSERS)) {
+    let steam = families.iter().position(|family| family.parts.iter().any(|part| part.is_named(STEAM_ITSELF)));
+    for part in all.iter().filter(|part| part.on_taskbar && !part.is_named(OPENERS)) {
         let parent = origins.parent(part).filter(|parent| !is_launcher(parent));
         let by_parent = parent.and_then(|parent| family_of.get(&parent.id).copied());
         // A game often starts through a small program that ends right away.
@@ -171,7 +140,7 @@ fn add_started<'a>(families: &mut [Family<'a>], all: &'a [Part], origins: &Origi
 impl Family<'_> {
     /// The strictest of its parts counts for all.
     pub fn limits(&self, synced: &[String]) -> Limits {
-        if self.parts.iter().any(|part| rules::is_untouchable(part)) {
+        if self.parts.iter().any(|part| rules::is_untouchable(part)) || self.parts.iter().all(|part| part.is_unknown) {
             return Limits::LeftAlone;
         }
         self.roots.iter().map(|root| rules::limits(root, synced)).min().unwrap_or(Limits::LeftAlone)
@@ -226,7 +195,7 @@ impl Family<'_> {
             Use::OnScreen
         } else if any(|part| part.has_sound) {
             Use::Sound
-        } else if any(|part| part.is_named(&SHELLS)) {
+        } else if any(|part| part.is_named(SHELLS)) {
             Use::Commands
         } else if any(|part| part.owns_clipboard) {
             Use::Clipboard
@@ -234,6 +203,8 @@ impl Family<'_> {
             Use::StartedOther
         } else if self.cores() >= BUSY_CORE || traffic >= BUSY_TRAFFIC {
             Use::Busy
+        } else if any(|part| part.hides_windows) {
+            Use::Unknown
         } else {
             Use::Nothing
         }
@@ -246,7 +217,7 @@ impl Part {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
     use crate::platform::processes::Identity;

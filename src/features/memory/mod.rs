@@ -5,9 +5,7 @@ mod sensor;
 
 pub use monitor::MemoryMonitor;
 pub use section::{amount, Memory};
-pub use sensor::read_memory;
-#[cfg(windows)]
-pub use sensor::usable;
+pub use sensor::{read_memory, usable};
 
 use crate::design_system::Tone;
 

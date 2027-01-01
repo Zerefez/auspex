@@ -6,7 +6,6 @@ pub enum Message {
     /// The sensors have been read.
     Reading,
     /// The list of programs has changed.
-    #[cfg(windows)]
     Programs,
     DriverDone,
     UpdateDone,

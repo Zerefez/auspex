@@ -30,7 +30,7 @@ pub fn is_asked_for() -> bool {
 pub fn run(say: impl FnOnce(&str)) -> Result<()> {
     // Keeps Zervitor from being started in the meantime.
     let _only_copy = quit_other(NAME, "Zervitor")?;
-    programs::start_all_with_windows(files::programs());
+    programs::start_all_again(files::programs());
     if startup::is_enabled() {
         startup::disable()?;
     }

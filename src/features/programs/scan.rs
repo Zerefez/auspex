@@ -1,5 +1,5 @@
 use super::path::words;
-use super::rules::is_in_windows;
+use super::system::is_in_windows;
 use super::Part;
 use crate::platform::file_info::{self, FileInfo};
 use crate::platform::processes::{self, Identity, Process, Traits};

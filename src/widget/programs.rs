@@ -20,8 +20,24 @@ const LOWEST_ROW: f32 = 60.0;
 const FOOTER: f32 = 52.0;
 
 /// What the choices do, for whoever sees them for the first time.
-const MEANINGS: [(&str, &str); 2] =
-    [("Pause", "No alerts, sync or hotkeys until opened"), ("Close", "Won't start with Windows any more")];
+const MEANINGS: [(&str, &str); 2] = [("Pause", "No alerts, sync or hotkeys until opened"), ("Close", say::CLOSE_MEANS)];
+/// How this system calls what starts when the user signs in, and what is not in the list.
+#[cfg(windows)]
+mod say {
+    pub const CLOSE_MEANS: &str = "Won't start with Windows any more";
+    pub const KEPT_OFF: &str = "Closed, won't start with Windows";
+    pub const NOT_KEPT_OFF: &str = "Closed, still starts with Windows";
+    pub const LEFT_ALONE: &str = "Windows, security, drivers, sound and input";
+}
+
+#[cfg(target_os = "linux")]
+mod say {
+    pub const CLOSE_MEANS: &str = "Won't start at sign-in any more";
+    pub const KEPT_OFF: &str = "Closed, won't start at sign-in";
+    pub const NOT_KEPT_OFF: &str = "Closed, still starts at sign-in";
+    pub const LEFT_ALONE: &str = "The desktop, security, sound and input";
+}
+
 const MEANING_LEFT: f32 = size::MARGIN + 46.0;
 
 /// Where the numbers of a row end, and the widest amount of memory with a gap before it.
@@ -107,6 +123,8 @@ fn status(row: &Row) -> (String, bool) {
         Status::Runs(Use::Commands) => ("Runs commands", false),
         Status::Runs(Use::Clipboard) => ("Has what you copied", false),
         Status::Runs(Use::StartedOther) => ("Needed by another", false),
+        Status::Runs(Use::Unknown) if row.wish == Wish::Pause => ("Pauses soon", false),
+        Status::Runs(Use::Unknown) => ("May be in use", false),
         Status::Runs(Use::Busy) => ("Busy", false),
         Status::Paused => ("Paused", false),
         Status::CantPause => ("Can't be paused", false),
@@ -115,9 +133,9 @@ fn status(row: &Row) -> (String, bool) {
         Status::StillRuns => ("Did not close", true),
         Status::Back(Some(starter)) => return (format!("Started by {starter}"), true),
         Status::Back(None) => ("Started again", true),
-        Status::Closed { kept_off: true } => ("Closed, won't start with Windows", false),
+        Status::Closed { kept_off: true } => (say::KEPT_OFF, false),
         Status::Closed { kept_off: false } => ("Closed", false),
-        Status::ClosedForNow => ("Closed, still starts with Windows", true),
+        Status::ClosedForNow => (say::NOT_KEPT_OFF, true),
         Status::Ended => ("Ended", false),
     };
     (text.into(), is_odd)
@@ -243,7 +261,7 @@ fn draw_row(c: &mut Canvas, top: f32, place: usize, row: &Row) {
 fn draw_rest(c: &mut Canvas, top: f32, list: &List) {
     let muted = c.colors().muted;
     c.text(size::MARGIN, top + 17.0, &format!("{} more are left alone:", list.left_alone), text::CAPTION, muted);
-    c.text(size::MARGIN, top + 34.0, "Windows, security, drivers, sound and input", text::CAPTION, muted);
+    c.text(size::MARGIN, top + 34.0, say::LEFT_ALONE, text::CAPTION, muted);
 }
 
 /// Nothing if everything is visible and awake.

@@ -1,69 +1,53 @@
 //! The programs that run now, what they cost, and what the user wants done with them.
 
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "autostart_linux.rs")]
 mod autostart;
-#[cfg(windows)]
 mod book;
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "close_linux.rs")]
 mod close;
 mod command;
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "eyes_linux.rs")]
+mod eyes;
 mod family;
 #[cfg(target_os = "linux")]
-mod linux;
+mod identity_linux;
 mod list;
-#[cfg(windows)]
 mod name;
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "nap_linux.rs")]
 mod nap;
-#[cfg(windows)]
 mod order;
-#[cfg(windows)]
 mod path;
-#[cfg(windows)]
 mod rules;
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "scan_linux.rs")]
 mod scan;
-#[cfg(windows)]
+#[cfg_attr(target_os = "linux", path = "system_linux.rs")]
+mod system;
 mod wake;
-#[cfg(windows)]
 mod worker;
 
-#[cfg(windows)]
 pub use autostart::{find as start_entries, Entry};
 pub use command::Command;
-#[cfg(windows)]
 pub use family::{families, Family, Starter};
-#[cfg(target_os = "linux")]
-pub use linux::Programs;
 pub use list::{List, Row, Status, Wish};
-#[cfg(windows)]
 pub use rules::Limits;
-#[cfg(windows)]
 pub use scan::Scanner;
-#[cfg(windows)]
 pub use worker::Programs;
 
-/// Whether Zervitor can pause and close programs here. If not, nothing leads to their page.
-pub const ARE_SUPPORTED: bool = cfg!(windows);
-
-/// Lets all programs that the user closed start with Windows again, as they did before. `file`
-/// is where the user's choices are.
-#[cfg(windows)]
-pub fn start_all_with_windows(file: Option<std::path::PathBuf>) {
-    book::Book::open(file).closed.iter().for_each(book::Closed::start_with_windows);
+/// Lets all programs that the user closed start at sign-in again, as they did before. `file` is
+/// where the user's choices are.
+pub fn start_all_again(file: Option<std::path::PathBuf>) {
+    book::Book::open(file).closed.iter().for_each(book::Closed::start_again);
 }
 
 /// One process, as a part of a program.
-#[cfg(windows)]
 #[derive(Clone, Debug, Default)]
 pub struct Part {
     pub id: crate::platform::processes::Identity,
     /// The number of the process that started it.
     pub parent: u32,
-    /// It belongs to Windows or another user.
+    /// It belongs to the system or another user.
     pub is_service: bool,
-    /// In lower case. `None` if Windows keeps it to itself.
+    /// On Windows in lower case. `None` if the system keeps it to itself.
     pub path: Option<String>,
     pub description: String,
     pub maker: String,
@@ -80,8 +64,14 @@ pub struct Part {
     pub traffic: f64,
     pub on_taskbar: bool,
     pub on_screen: bool,
+    /// It can have windows, but the desktop does not tell which.
+    pub hides_windows: bool,
     pub has_sound: bool,
     pub owns_clipboard: bool,
+    /// It is nothing that the user would know, such as a helper of the desktop.
+    pub is_unknown: bool,
+    /// A shell would notice that it is paused, and take its place.
+    pub has_terminal: bool,
 }
 
 /// What a program does for the user at the moment.
@@ -96,5 +86,7 @@ pub enum Use {
     /// A program that it started still runs, such as a game.
     StartedOther,
     Busy,
+    /// The desktop keeps its windows to itself, so it may be on the screen.
+    Unknown,
     Nothing,
 }

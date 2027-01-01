@@ -58,7 +58,7 @@ impl Wait {
 
     pub fn allows(self, used_for: Use) -> bool {
         match used_for {
-            Use::Nothing => true,
+            Use::Nothing | Use::Unknown => true,
             Use::Busy => self.even_if_busy,
             _ => false,
         }
@@ -67,6 +67,8 @@ impl Wait {
 
 /// The window in front of all others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// On Linux, no paused program can hold up another one.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub enum Front {
     /// Windows waits for a program to take this place, or the PC is locked.
     Nothing,

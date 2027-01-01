@@ -1,6 +1,7 @@
 //! What must be left alone, whatever the user picks and whatever a saved file says.
 
 use super::path::words;
+use super::system::{self, own_path};
 use super::Part;
 
 /// What Zervitor may do with a program, the least first.
@@ -68,49 +69,8 @@ const SERVE_FILES: &[&str] = &[
     "crossdevice",
 ];
 
-/// Most of what Microsoft makes belongs to Windows. These are programs like any other, found
-/// by their path, some with a name that says more than their own.
-const OPTIONAL_MICROSOFT: &[(&str, &str)] = &[
-    ("yourphone", "Phone Link"),
-    ("crossdevice", "Mobile devices"),
-    ("vctip", "Visual Studio feedback"),
-    ("onedrive", ""),
-    ("teams", ""),
-    ("msteams", ""),
-    ("edge", ""),
-    ("office", ""),
-    ("vs code", ""),
-    ("visual studio", ""),
-    ("skypeapp", "Skype"),
-    ("gamingapp", "Xbox"),
-    ("copilot", ""),
-    ("outlookforwindows", "Outlook"),
-    ("todos", "To Do"),
-    ("clipchamp", ""),
-];
-
-fn has(text: &str, word: &str) -> bool {
+pub fn has(text: &str, word: &str) -> bool {
     text.match_indices(word).any(|(at, _)| text[..at].ends_with(' ') && text[at + word.len()..].starts_with(' '))
-}
-
-/// The path without the name of the user, who may be called like something in the lists.
-fn own_path(path: &str) -> &str {
-    let rest = path.split_once(r":\users\").map(|(_, rest)| rest);
-    rest.and_then(|rest| rest.split_once('\\')).map_or(path, |(_, rest)| rest)
-}
-
-pub fn is_in_windows(path: &str) -> bool {
-    path.get(1..).is_some_and(|rest| rest.starts_with(r":\windows\"))
-}
-
-fn optional_microsoft(path: &str) -> Option<&'static str> {
-    let path = words(own_path(path));
-    OPTIONAL_MICROSOFT.iter().find(|(word, _)| has(&path, word)).map(|(_, name)| *name)
-}
-
-/// A name for the few programs that have none, or one that says nothing.
-pub fn better_name(path: &str) -> Option<&'static str> {
-    optional_microsoft(path).filter(|name| !name.is_empty())
 }
 
 /// What rules out a part of a program, whatever it is called.
@@ -119,24 +79,23 @@ pub fn is_untouchable(part: &Part) -> bool {
 }
 
 /// What the names of a program say, from the process that started its other parts. `synced`
-/// are the names under which programs told Windows that they show files from elsewhere.
+/// are the names under which programs told the system that they show files from elsewhere.
 pub fn limits(root: &Part, synced: &[String]) -> Limits {
     let Some(path) = &root.path else { return Limits::LeftAlone };
     let says = words(&format!("{} {} {}", own_path(path), root.maker, root.description).to_lowercase());
-    let is_microsoft = has(&says, "microsoft") || has(&says, "microsoftwindows");
-    if is_in_windows(path)
-        || LEFT_ALONE.iter().any(|word| has(&says, word))
-        || is_microsoft && optional_microsoft(path).is_none()
-    {
+    if LEFT_ALONE.iter().chain(system::LEFT_ALONE).any(|word| has(&says, word)) {
         return Limits::LeftAlone;
     }
-    if SERVE_FILES.iter().copied().chain(synced.iter().map(String::as_str)).any(|word| has(&says, word)) {
-        return Limits::CloseOnly;
+    let limits = system::limits(path, &says);
+    if root.has_terminal
+        || SERVE_FILES.iter().copied().chain(synced.iter().map(String::as_str)).any(|word| has(&says, word))
+    {
+        return limits.min(Limits::CloseOnly);
     }
-    Limits::None
+    limits
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 

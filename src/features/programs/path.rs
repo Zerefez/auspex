@@ -1,29 +1,6 @@
-//! What the path of a program says about it. All paths here are in lower case.
+//! What the path of a program says about it. On Windows, all paths here are in lower case.
 
-const WINDOWS_STORE: &str = r"\windowsapps\";
-const STEAM: &str = r"\steamapps\common\";
-/// Folders where a store keeps its programs, one folder for each.
-const LIBRARIES: [&str; 2] = [WINDOWS_STORE, STEAM];
-
-/// Folders that many unrelated programs share.
-const SHARED: [&str; 13] = [
-    "program files",
-    "program files (x86)",
-    "common files",
-    "programdata",
-    "windows",
-    "local",
-    "locallow",
-    "roaming",
-    "programs",
-    "downloads",
-    "desktop",
-    "documents",
-    "startup",
-];
-
-/// Folders within a program's own, for one version or one kind of processor.
-const INNER: [&str; 9] = ["bin", "binaries", "win64", "win32", "x64", "x86", "application", "current", "resources"];
+use super::system::{is_of_user, library_folder, store_folder, INNER, SEPARATOR, SHARED};
 
 /// The same path for every version of a program: "app-1.0.92" becomes "app-*".
 pub fn without_version(path: &str) -> String {
@@ -42,27 +19,7 @@ pub fn without_version(path: &str) -> String {
 }
 
 pub fn file_name(path: &str) -> &str {
-    path.rsplit_once('\\').map_or(path, |(_, name)| name)
-}
-
-pub fn is_steam_game(path: &str) -> bool {
-    path.contains(STEAM)
-}
-
-/// "c:\program files\windowsapps\one.program_1.2.3", for a program from a store.
-fn library_folder(path: &str) -> Option<&str> {
-    let start = LIBRARIES.iter().find_map(|library| Some(path.find(library)? + library.len()))?;
-    let length = path[start..].find('\\')?;
-    Some(&path[..start + length])
-}
-
-/// What Windows calls a program from its own store: "some.music_abc1" for
-/// "c:\program files\windowsapps\some.music_1.2.3_x64__abc1\music.exe".
-pub fn package(path: &str) -> Option<String> {
-    let folder = library_folder(path).filter(|folder| folder.contains(WINDOWS_STORE))?;
-    let (name, rest) = file_name(folder).split_once('_')?;
-    let (_, publisher) = rest.rsplit_once('_')?;
-    Some(format!("{name}_{publisher}"))
+    path.rsplit_once(SEPARATOR).map_or(path, |(_, name)| name)
 }
 
 /// The folder that belongs to this program alone, if it has one.
@@ -70,11 +27,11 @@ fn home(path: &str) -> Option<&str> {
     if let Some(folder) = library_folder(path) {
         return Some(folder);
     }
-    let (mut folder, _) = path.rsplit_once('\\')?;
+    let (mut folder, _) = path.rsplit_once(SEPARATOR)?;
     loop {
-        let (outer, name) = folder.rsplit_once('\\')?;
+        let (outer, name) = folder.rsplit_once(SEPARATOR)?;
         if !INNER.contains(&name) && without_version(name) == name {
-            return (!SHARED.contains(&name)).then_some(folder);
+            return (!SHARED.contains(&name) && !is_of_user(folder)).then_some(folder);
         }
         folder = outer;
     }
@@ -89,14 +46,13 @@ pub fn is_part_of(path: &str, other: &str) -> bool {
     if library_folder(path) != library_folder(other) {
         return false;
     }
-    home(other).is_some_and(|home| path.strip_prefix(home).is_some_and(|rest| rest.starts_with('\\')))
+    home(other).is_some_and(|home| path.strip_prefix(home).is_some_and(|rest| rest.starts_with(SEPARATOR)))
 }
 
-/// What stays the same when a program is updated, to find it again. A program from Windows'
-/// own store counts as one, whichever of its files runs.
+/// What stays the same when a program is updated, to find it again. A program from a store that
+/// gives each its own folder counts as one, whichever of its files runs.
 pub fn key(path: &str) -> String {
-    let package = library_folder(path).filter(|folder| folder.contains(WINDOWS_STORE));
-    without_version(package.unwrap_or(path))
+    without_version(store_folder(path).unwrap_or(path))
 }
 
 /// Every word on its own between single spaces, so that "eset" is not found in "reset".
@@ -105,8 +61,9 @@ pub fn words(text: &str) -> String {
     words.fold(String::from(" "), |all, word| all + word + " ")
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
+    use super::super::system::package;
     use super::*;
 
     #[test]

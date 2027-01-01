@@ -140,7 +140,6 @@ pub fn scroll(snapshot: &Snapshot, list: &List, style: Style, rows: isize) -> us
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::programs::ARE_SUPPORTED;
 
     fn style(shown: Shown) -> Style {
         Style {
@@ -193,7 +192,7 @@ mod tests {
         let without_cpu = Shown::default().toggled(Reading::Cpu);
         for (snapshot, shown) in [(&snapshot, Shown::default()), (&missing, Shown::default()), (&snapshot, without_cpu)]
         {
-            assert_eq!(buttons(snapshot, shown), if ARE_SUPPORTED { 84 } else { 0 });
+            assert_eq!(buttons(snapshot, shown), 84);
         }
         assert_eq!(buttons(&snapshot, Shown::default().toggled(Reading::Memory)), 0);
     }

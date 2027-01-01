@@ -3,7 +3,7 @@
 
 use super::Part;
 use crate::platform::windows::{self, Window};
-use crate::platform::{processes, Handle};
+use crate::platform::{process, processes, Handle};
 use std::time::{Duration, Instant};
 
 /// For saving and tidying up, once it has agreed.
@@ -82,4 +82,18 @@ fn wait_for_end(processes: &[&Handle], time: Duration) -> bool {
         std::thread::sleep(STEP);
     }
     true
+}
+
+impl Part {
+    /// What to open to start it again. `None` if it has ended.
+    pub fn start(&self) -> Option<String> {
+        let process = processes::open(self.id, 0)?;
+        let from_store = processes::store_name(&process).map(|name| format!(r"shell:AppsFolder\{name}"));
+        from_store.or_else(|| processes::traits(&process).map(|traits| traits.path))
+    }
+}
+
+/// Opens what `Part::start` has found.
+pub fn open_again(start: &str) -> std::io::Result<()> {
+    process::open_as_user(start)
 }

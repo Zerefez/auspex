@@ -3,6 +3,12 @@ use crate::design_system::Tone;
 use crate::platform::sysfs;
 use std::path::Path;
 
+/// How much RAM Linux can use, in bytes. Zero if it does not say.
+pub fn usable() -> u64 {
+    let text = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+    kib_in(&text, "MemTotal").map_or(0, |kib| kib as u64 * 1024)
+}
+
 pub fn read_memory() -> MemoryReading {
     let text = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
     let usable = kib_in(&text, "MemTotal");

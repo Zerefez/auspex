@@ -1,7 +1,8 @@
 //! What starts programs when the user signs in, and how to switch that off. It works the way
 //! Task Manager does it, so everything shows there too, and can be switched on again there.
 
-use super::path::{file_name, is_part_of, package, without_version};
+use super::path::{file_name, is_part_of, without_version};
+use super::system::package;
 use crate::platform::registry::{Key, Root};
 use crate::platform::{file_info, link, paths, tasks};
 use std::io::Result;

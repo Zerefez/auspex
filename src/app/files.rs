@@ -17,3 +17,8 @@ pub fn settings() -> PathBuf {
 pub fn programs() -> Option<PathBuf> {
     Some(paths::own_folder()?.join(format!("programs-{}.txt", paths::user()?)))
 }
+
+#[cfg(target_os = "linux")]
+pub fn programs() -> Option<PathBuf> {
+    Some(paths::config()?.join("zervitor").join("programs.txt"))
+}
