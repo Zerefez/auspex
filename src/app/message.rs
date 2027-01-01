@@ -7,6 +7,9 @@ pub enum Message {
     Reading,
     /// The list of programs has changed.
     Programs,
+    /// The user wants a reading that needs their permission.
+    #[cfg(target_os = "linux")]
+    AskForPower,
     DriverDone,
     UpdateDone,
     Restart,

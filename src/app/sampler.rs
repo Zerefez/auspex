@@ -138,7 +138,7 @@ struct Sensors {
 impl Sensors {
     fn open() -> Self {
         Sensors {
-            has_driver: driver::is_installed(),
+            has_driver: !driver::IS_NEEDED || driver::is_installed(),
             tries_left: 0,
             cpu: CpuMonitor::open(),
             fans: FanMonitor::open(),

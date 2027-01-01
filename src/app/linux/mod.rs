@@ -24,6 +24,7 @@ const NAME: &str = "zervitor";
 
 const SETTING_FAILED: &str = "Could not change this setting.";
 const UPDATE_FAILED: &str = "Could not update Zervitor.";
+const POWER_FAILED: &str = "Could not allow reading the CPU power.";
 const RESTART_FAILED: &str = "Could not start Zervitor again.";
 const UNINSTALL_FAILED: &str = "Could not uninstall Zervitor completely.";
 
@@ -133,6 +134,9 @@ enum Next {
 
 impl App {
     fn run(mut self, inbox: &Receiver<Event>) {
+        if self.controller.should_offer_driver() {
+            self.ask_for_power();
+        }
         loop {
             let next_timer = self.hover_ends.into_iter().chain(self.away_ends).min();
             let event = match next_timer {
@@ -191,7 +195,11 @@ impl App {
         match message {
             Message::Reading => self.controller.refresh(),
             Message::Programs => self.controller.programs_changed(),
-            Message::DriverDone => drop(self.controller.driver_done()),
+            Message::AskForPower => self.ask_for_power(),
+            Message::DriverDone => {
+                let result = self.controller.driver_done();
+                self.report(POWER_FAILED, result);
+            }
             Message::UpdateDone => {
                 let result = self.controller.update_done();
                 self.report(UPDATE_FAILED, result);
@@ -201,7 +209,7 @@ impl App {
                 self.report(RESTART_FAILED, Err(why));
             }
             Message::Uninstall => {
-                let question = Popup::question("Uninstall Zervitor?", uninstall::question(), &["Uninstall", "Cancel"]);
+                let question = Popup::question("Uninstall Zervitor?", &uninstall::question(), &["Uninstall", "Cancel"]);
                 self.open_popup(question, Purpose::Uninstall, None);
             }
         }
@@ -285,7 +293,8 @@ impl App {
                 Ok(()) => return Next::Quit,
                 result => self.report(UNINSTALL_FAILED, result),
             },
-            Purpose::Uninstall | Purpose::Notice => {}
+            Purpose::AllowPower if choice == 0 => self.controller.install_driver(),
+            Purpose::Uninstall | Purpose::AllowPower | Purpose::Notice => {}
         }
         Next::GoOn
     }
@@ -301,6 +310,14 @@ impl App {
         let result = self.controller.choose(choice);
         self.report(SETTING_FAILED, result);
         Next::GoOn
+    }
+
+    /// Opening something that Linux has closed for a reason needs a clear yes.
+    fn ask_for_power(&mut self) {
+        const WHY: &str = "Linux hides it, since a harmful program could use it to guess at passwords and keys. \
+                           If you allow it, every program that you start can read it, not only Zervitor.";
+        let question = Popup::question("Show the power of your CPU?", WHY, &["Allow", "No"]);
+        self.open_popup(question, Purpose::AllowPower, None);
     }
 
     fn open_menu(&mut self, at: (i32, i32)) {

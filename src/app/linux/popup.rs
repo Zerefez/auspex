@@ -11,6 +11,8 @@ pub enum Purpose {
     Menu(Vec<Choice>),
     /// The first answer is yes.
     Uninstall,
+    /// The same, to show the power of the CPU.
+    AllowPower,
     /// Only to read.
     Notice,
 }

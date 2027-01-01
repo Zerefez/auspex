@@ -8,6 +8,8 @@ mod sensor;
 mod windows;
 
 pub use monitor::CpuMonitor;
+#[cfg(target_os = "linux")]
+pub use sensor::energy_counters;
 pub use sensor::{is_supported, CpuSensor};
 
 use crate::design_system::components::Sample;

@@ -15,6 +15,9 @@ use std::thread::JoinHandle;
 const INSTALLER: &str = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe";
 const SHA256: &str = "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032";
 
+/// The temperature of the CPU and most fans can't be read without it.
+pub const IS_NEEDED: bool = true;
+
 pub fn is_possible() -> bool {
     PawnIo::is_possible()
 }

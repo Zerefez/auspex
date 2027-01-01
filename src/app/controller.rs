@@ -296,6 +296,11 @@ impl Controller {
             Some(Button::Reading(reading)) => {
                 self.settings.shown = self.settings.shown.toggled(reading);
                 self.tell_sampler();
+                // Whoever has said no before gets another chance this way.
+                #[cfg(target_os = "linux")]
+                if reading == Reading::Power && self.settings.shown.has(reading) && self.could_allow_power() {
+                    (self.tell)(Message::AskForPower);
+                }
             }
             other => {
                 self.act(Action::Clicked(other));
@@ -342,8 +347,7 @@ impl Controller {
         self.held_top = Some(top + y - y_after.round() as i32);
     }
 
-    /// True once, on a PC without the driver.
-    #[cfg(windows)]
+    /// True once, on a PC without the driver or the permission.
     pub fn should_offer_driver(&mut self) -> bool {
         if self.settings.driver_offered || !driver::is_possible() || driver::is_installed() {
             return false;
@@ -351,6 +355,11 @@ impl Controller {
         self.settings.driver_offered = true;
         self.save_settings();
         true
+    }
+
+    #[cfg(target_os = "linux")]
+    fn could_allow_power(&self) -> bool {
+        self.driver_setup.is_none() && driver::is_possible() && !driver::is_installed()
     }
 
     pub fn install_driver(&mut self) {

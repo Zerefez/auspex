@@ -9,6 +9,8 @@ use std::time::Instant;
 /// Where most chips slow themselves down, if they don't say.
 const MAX_CELSIUS: f64 = 95.0;
 
+const POWERCAP: &str = "/sys/class/powercap";
+
 /// The drivers with the temperature of a CPU, and how each calls that of the whole chip. On
 /// some Ryzens `Tctl` is higher than the real one, `Tdie`.
 const CHIPS: [(&str, &[&str]); 4] = [
@@ -32,6 +34,11 @@ fn name_in(cpuinfo: &str) -> Option<String> {
     facts.find(|(key, _)| key.trim() == "model name").map(|(_, value)| value.trim().into())
 }
 
+/// The files with the energy that each chip has used. On most PCs only administrators may read them.
+pub fn energy_counters() -> Vec<PathBuf> {
+    Package::all(Path::new(POWERCAP)).into_iter().map(|package| package.counter).collect()
+}
+
 pub struct CpuSensor {
     celsius: Option<PathBuf>,
     max_celsius: f64,
@@ -47,7 +54,7 @@ impl CpuSensor {
         CpuSensor {
             celsius,
             max_celsius: max_celsius.unwrap_or(MAX_CELSIUS),
-            packages: Package::all(Path::new("/sys/class/powercap")),
+            packages: Package::all(Path::new(POWERCAP)),
             clocks: clocks(Path::new("/sys/devices/system/cpu")),
             times: None,
         }
@@ -66,7 +73,7 @@ impl CpuSensor {
         self.max_celsius
     }
 
-    /// Average since the previous call. On most PCs only root may read it.
+    /// Average since the previous call, if the user may read it.
     pub fn watts(&mut self) -> Option<f64> {
         // Each has to be asked, even if one has no answer yet.
         let each: Vec<_> = self.packages.iter_mut().map(|package| package.watts(Instant::now())).collect();

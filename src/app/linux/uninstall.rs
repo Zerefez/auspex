@@ -2,20 +2,24 @@
 
 use crate::app::files;
 use crate::features::update::own_program;
-use crate::features::{programs, startup};
+use crate::features::{driver, programs, startup};
 use std::io::{ErrorKind, Result};
 use std::path::Path;
 
-pub fn question() -> &'static str {
-    if own_program().is_some() {
+pub fn question() -> String {
+    let what = if own_program().is_some() {
         "This also removes its settings."
     } else {
         "This removes its settings and no longer starts it at sign-in. \
          The program itself goes with what you installed it with."
-    }
+    };
+    let password = if driver::was_allowed() { " It needs your password to hide the CPU power again." } else { "" };
+    format!("{what}{password}")
 }
 
 pub fn run() -> Result<()> {
+    // First, because the user can still change their mind here.
+    driver::uninstall()?;
     startup::disable()?;
     // What the user has closed would otherwise never start again. Paused programs wake by
     // themselves as soon as Zervitor ends.
