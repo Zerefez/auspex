@@ -35,8 +35,8 @@ git push origin v0.1.0
 **Scoop, winget and Chocolatey:** `packaging/` has the files that describe Zervitor to them. Each release fills in the version and checksums with `packaging/make.sh`, and publishes `zervitor.json` for Scoop. It then commits the same file to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release. The files for winget go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with a pull request:
 
 ```
-gh release download v0.6.0 --pattern SHA256SUMS.txt
-packaging/make.sh 0.6.0 SHA256SUMS.txt packages
+gh release download v0.7.0 --pattern SHA256SUMS.txt
+packaging/make.sh 0.7.0 SHA256SUMS.txt packages
 winget validate packages/winget
 ```
 
@@ -44,7 +44,7 @@ The same folder then has the package for Chocolatey. Build it on a PC with Choco
 
 ```
 choco pack packages/chocolatey/zervitor.nuspec
-choco push zervitor.0.6.0.nupkg --source https://push.chocolatey.org/ --api-key <key>
+choco push zervitor.0.7.0.nupkg --source https://push.chocolatey.org/ --api-key <key>
 ```
 
 **See the downloads:** the readme shows how often `zervitor.exe` was downloaded, over all versions. Updates count too. For each file of each version:

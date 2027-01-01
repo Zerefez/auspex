@@ -28,7 +28,9 @@ Pausing programs needs Windows 11.
 mkdir -p ~/.local/bin && cd ~/.local/bin && wget -O zervitor https://github.com/Zerefez/zervitor/releases/latest/download/zervitor-linux-x64 && chmod +x zervitor && setsid -f ./zervitor
 ```
 
-That is all. Zervitor opens, and from then on it is in your apps menu. It does the same as on Windows, and runs without administrator rights. Only the CPU power needs your password, once, if you want to see it. The file is in every release after 0.6.0. The [guide](docs/guide.md#on-linux) has the few differences.
+That is all. Zervitor opens, and from then on it is in your apps menu. It does the same as on Windows, and runs without administrator rights. Only the CPU power needs your password, once, if you want to see it. The [guide](docs/guide.md#on-linux) has the few differences.
+
+Linux is new in 0.7.0. It was tested on Ubuntu in virtual machines, which have no real sensors. If a temperature, fan or graphics card is missing or wrong on your PC, please [open an issue](https://github.com/Zerefez/zervitor/issues).
 
 **With [Scoop](https://scoop.sh)**, which picks the right file by itself:
 
