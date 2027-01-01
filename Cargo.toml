@@ -1,6 +1,6 @@
 [package]
 name = "zervitor"
-version = "0.7.0"
+version = "0.7.1"
 edition = "2021"
 description = "A small system monitor that hides in the screen edge"
 license = "MIT"
