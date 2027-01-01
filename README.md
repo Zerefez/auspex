@@ -4,7 +4,7 @@
 
 [![Downloads](https://img.shields.io/github/downloads/Zerefez/zervitor/zervitor.exe?displayAssetName=false&label=downloads&color=008f84)](https://github.com/Zerefez/zervitor/releases)
 
-See the temperatures, load, fans, RAM and power of your PC in a widget that auto-hides in the screen edge, and suspend (pause) or close background programs to free up RAM on Windows 11. One small native Rust file (~1.3 MB), free and open source.
+See the temperatures, load, fans, RAM and power of your PC in a widget that auto-hides in the screen edge, and suspend (pause) or close background programs to free up RAM. For Windows and Linux. One small native Rust file (~1.5 MB), free and open source.
 
 Try the interactive preview at [zervitor.app](https://zervitor.app), read the [CPU temperature and RAM guide](https://zervitor.app/windows-11-cpu-temperature-and-ram), or see [how Zervitor compares to HWiNFO, Task Manager and LibreHardwareMonitor](https://zervitor.app/compare).
 
@@ -22,7 +22,16 @@ Try the interactive preview at [zervitor.app](https://zervitor.app), read the [C
 
 Pausing programs needs Windows 11.
 
-**On Linux**, Zervitor shows the same readings without the **Programs** page. It is new, so there is no download yet: [build it yourself](docs/guide.md#on-linux).
+**On Linux**, download `zervitor-linux-x64` from the [latest release](https://github.com/Zerefez/zervitor/releases/latest), which every version after 0.6.0 has. Then make it a program and start it:
+
+```
+mkdir -p ~/.local/bin
+mv ~/Downloads/zervitor-linux-x64 ~/.local/bin/zervitor
+chmod +x ~/.local/bin/zervitor
+~/.local/bin/zervitor
+```
+
+It does the same as on Windows, and needs no administrator rights. The [guide](docs/guide.md#on-linux) has the few differences.
 
 **With [Scoop](https://scoop.sh)**, which picks the right file by itself:
 
@@ -65,21 +74,21 @@ Click the RAM to open **Programs**, and pick what should happen to each one:
 
 - **Keep:** nothing changes. This is how every program starts.
 - **Pause:** it stops completely and gives back most of its RAM. It wakes when you go back to it. Until then it can't notify you, sync or download.
-- **Close:** it closes and no longer starts with Windows. **Undo** brings it back.
+- **Close:** it closes and no longer starts when you sign in. **Undo** brings it back.
 
-Windows, security, drivers and cheat protection are left alone. Don't pause an online game.
+The system, security, drivers and cheat protection are left alone. Don't pause an online game.
 
 ## Uninstall
 
 Open **Settings** and click **Uninstall**. With Scoop, run `scoop uninstall zervitor`, or with Chocolatey, run `choco uninstall zervitor`.
 
-Both also remove the settings, and let the programs you closed start with Windows again. The driver PawnIO stays, since other tools such as Fan Control may use it. You can remove it in Windows, under **Installed apps**.
+All of them also remove the settings, and let the programs you closed start by themselves again. On Windows, the driver PawnIO stays, since other tools such as Fan Control may use it. You can remove it in Windows, under **Installed apps**.
 
 ## Good to know
 
 - **Settings** has the theme, the size, which numbers to show, starting with Windows, updates, and uninstalling.
 - Zervitor only reads your hardware. It never changes clocks, voltages or fan speeds.
-- Uses PawnIO (a modern, signed driver) instead of WinRing0, which Windows Defender flags on older monitoring tools.
+- On Windows, it uses PawnIO (a modern, signed driver) instead of WinRing0, which Windows Defender flags on older monitoring tools.
 - No account, no ads, no tracking.
 - Releases aren't signed yet. The [code signing policy](docs/code-signing-policy.md) says how to check where a file comes from, who approves a release, and when Zervitor goes online.
 

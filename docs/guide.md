@@ -46,7 +46,7 @@ The **Programs** page lists what runs, the most expensive first, counting RAM an
 |---|---|
 | Keep | Nothing. This also wakes a paused program, and lets a closed one start with Windows again |
 | Pause | The program stops completely: no CPU, and nearly no RAM. It wakes as soon as you go to the taskbar or back to its window, and is paused again a minute after you left it |
-| Close | It is asked to close, as when Windows shuts down, so it can save first. Whatever starts it together with Windows is switched off. **Undo** switches that on again and opens the program |
+| Close | It is asked to close, as when the PC shuts down, so it can save first. Whatever starts it together with Windows is switched off. **Undo** switches that on again and opens the program |
 
 Good to know:
 
@@ -64,32 +64,33 @@ Good to know:
 
 ## On Linux
 
-The Linux version is new, and you build it yourself: `cargo build --release`, then start `target/release/zervitor`. Put the file where it can stay before you turn on **Start at sign-in**. It needs X11. On Wayland it runs through XWayland, which most desktops have.
+Every release after 0.6.0 has `zervitor-linux-x64`, for 64-bit Intel and AMD processors and distributions from 2022 or later. For others, [build it yourself](development.md#build). Put the file where it can stay before you turn on **Start at sign-in**. It needs X11. On Wayland it runs through XWayland, which most desktops have.
 
-The strip, the peek, the panel, the settings and the menu work as on Windows. This is different:
+It does the same as on Windows. This is different:
 
-- There is no **Programs** page, so nothing can be paused or closed.
-- There is no icon by the clock. Right-click the widget for the menu.
-- Nothing looks for new versions. Settings show where to find them.
-- It doesn't ask for administrator rights and installs no driver. It reads what the kernel offers every user.
+- It runs without administrator rights and installs no driver. It reads what the kernel offers every user.
+- The icon by the clock shows on KDE, XFCE and most other desktops. GNOME needs the extension [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/), which Ubuntu comes with. Without it, right-click the widget for the menu.
+- **Update** only replaces a program in your home folder. One that a package manager has installed is updated by that.
 - On Wayland, it can't see when an app that doesn't use X11 is in full screen, so it may stay above it. Clicks on the clear corners of the widget don't reach what is behind them, and a click in such an app doesn't close the menu, which goes away by itself once the mouse has left it.
 
 | Reading | Where it comes from |
 |---|---|
 | CPU temperature | The drivers `k10temp`, `zenpower`, `coretemp` or `cpu_thermal` |
-| CPU power | The energy counters under `/sys/class/powercap`. Most distributions let only root read them, and then Zervitor shows a dash |
+| CPU power | The energy counters under `/sys/class/powercap`, once you allow it |
 | GPU | NVIDIA through its own driver, AMD and Intel through the kernel. Intel gives no load. A laptop's separate card is not woken up, and is read only every 15 seconds while it has nothing to do, so it can fall asleep |
 | CPU fan and pump | Fans that the kernel has a name for. Otherwise Nuvoton and ITE chips, as on Windows. Many boards first need the module `nct6775` or `it87` |
 
-To see CPU power, you can let every user read the counters. Other programs can then read them too, and [in theory guess secrets from them](https://platypusattack.com), which is why it is off:
+**CPU power:** Linux keeps it to administrators, since a harmful program could [use it to guess at passwords and keys](https://platypusattack.com). Zervitor asks once whether to show it. If you allow it, every program that you start can read it, but not those of other users. To be asked again, turn **Power** off and on in Settings.
 
-```
-sudo chmod o+r /sys/class/powercap/intel-rapl:*/energy_uj
-```
+**Programs:**
 
-That lasts until the next restart.
+- Listed is what has a window, an entry in the menu of the desktop, or a place outside the system, such as `/opt`, your home folder, Flatpak and Snap. The desktop, sound, input and everything unknown is left alone. What runs in a terminal can only be closed.
+- A paused program wakes when its window comes back or another program calls it. Nothing waits for it, so the mouse does not move.
+- Its RAM moves to the swap. That needs some, and a desktop that gives each program a control group of its own, as GNOME and KDE do. Otherwise, pausing only saves CPU.
+- If Zervitor ends for any reason, a small second process, `wake-guard`, wakes everything that is paused. Should both be killed at once, the next start of Zervitor does it.
+- Wayland tells nobody which windows are open. Such a program shows "May be in use", and can be paused while you look at it, which ends with the next click or key in it. Before closing it, Zervitor asks to confirm with **End**, since the program can't offer to save.
 
-The settings are in `~/.config/zervitor`. **Uninstall** removes them, the start at sign-in, and the program itself if it is in your home folder.
+The settings and what you picked are in `~/.config/zervitor`. **Uninstall** removes them, the start at sign-in, the access to the CPU power, and the program itself if it is in your home folder.
 
 ## Safety
 

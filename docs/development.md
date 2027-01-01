@@ -23,7 +23,7 @@ rustup target add x86_64-unknown-linux-gnu
 cargo clippy --locked --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
 ```
 
-GitHub checks the formatting, lints, tests and the build for all three kinds of Windows and for Linux on every push to `main` and every pull request, and keeps the programs from each run for two weeks. Releases only have the programs for Windows.
+GitHub checks the formatting, lints, tests and the build for all three kinds of Windows and for Linux on every push to `main` and every pull request, and keeps the programs from each run for two weeks.
 
 **Release a version:** set `version` in `Cargo.toml`, build once so `Cargo.lock` follows, and commit. Then push a tag with the same number. GitHub tests it again and publishes the programs with their checksums:
 
