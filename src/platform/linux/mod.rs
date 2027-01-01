@@ -4,6 +4,8 @@
 pub mod bus;
 pub mod desktop_file;
 mod display;
+pub mod download;
+pub mod hash;
 mod host;
 mod hwmon;
 mod library;

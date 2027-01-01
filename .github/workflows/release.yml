@@ -46,7 +46,7 @@ jobs:
           path: files
       - uses: actions/attest@v4
         with:
-          subject-path: files/*.exe
+          subject-path: files/*
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,11 +55,11 @@ jobs:
         run: |
           # Versions up to 0.5.1 look for an update under the old name.
           for file in zervitor*.exe; do cp "$file" "${file/zervitor/auspex}"; done
-          sha256sum *.exe > SHA256SUMS.txt
+          sha256sum *.exe zervitor-linux-x64 > SHA256SUMS.txt
           bash ../packaging/make.sh "${GITHUB_REF_NAME#v}" SHA256SUMS.txt packages
           cp ../LICENSE ../THIRD-PARTY-LICENSES.txt .
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Zervitor $GITHUB_REF_NAME" \
-            *.exe packages/zervitor.json SHA256SUMS.txt LICENSE THIRD-PARTY-LICENSES.txt
+            *.exe zervitor-linux-x64 packages/zervitor.json SHA256SUMS.txt LICENSE THIRD-PARTY-LICENSES.txt
 
   bucket:
     name: Update the Scoop bucket

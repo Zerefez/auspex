@@ -2,9 +2,12 @@
 
 #[cfg_attr(target_os = "linux", path = "install_linux.rs")]
 mod install;
+mod release;
 mod updater;
 mod version;
 
+#[cfg(target_os = "linux")]
+pub use install::own_program;
 #[cfg(windows)]
 pub use install::{file_for, manager, tidy_up};
 pub use updater::Updater;

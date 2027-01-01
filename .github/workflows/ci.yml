@@ -95,10 +95,14 @@ jobs:
       - name: Build
         run: cargo build --release --locked
 
-      # Not called "zervitor-...", because everything of that name goes into the release.
+      - name: Collect the program
+        run: |
+          mkdir files
+          cp target/release/zervitor files/zervitor-linux-x64
+
       - uses: actions/upload-artifact@v7
         with:
-          name: linux-x64
-          path: target/release/zervitor
+          name: zervitor-linux-x64
+          path: files/zervitor-linux-x64
           if-no-files-found: error
           retention-days: 14

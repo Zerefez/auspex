@@ -1,16 +1,10 @@
 //! Takes back what Zervitor changed on this PC, and removes it.
 
 use crate::app::files;
+use crate::features::update::own_program;
 use crate::features::{programs, startup};
-use crate::platform::{paths, process};
 use std::io::{ErrorKind, Result};
-use std::path::{Path, PathBuf};
-
-/// The file of this program, if the user has put it there and no package manager.
-fn own_program() -> Option<PathBuf> {
-    let program = process::own_file().ok()?;
-    program.starts_with(paths::home()?).then_some(program)
-}
+use std::path::Path;
 
 pub fn question() -> &'static str {
     if own_program().is_some() {

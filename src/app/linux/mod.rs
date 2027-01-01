@@ -23,6 +23,7 @@ use std::time::{Duration, Instant};
 const NAME: &str = "zervitor";
 
 const SETTING_FAILED: &str = "Could not change this setting.";
+const UPDATE_FAILED: &str = "Could not update Zervitor.";
 const RESTART_FAILED: &str = "Could not start Zervitor again.";
 const UNINSTALL_FAILED: &str = "Could not uninstall Zervitor completely.";
 
@@ -191,7 +192,10 @@ impl App {
             Message::Reading => self.controller.refresh(),
             Message::Programs => self.controller.programs_changed(),
             Message::DriverDone => drop(self.controller.driver_done()),
-            Message::UpdateDone => drop(self.controller.update_done()),
+            Message::UpdateDone => {
+                let result = self.controller.update_done();
+                self.report(UPDATE_FAILED, result);
+            }
             Message::Restart => {
                 let why = process::start_again();
                 self.report(RESTART_FAILED, Err(why));

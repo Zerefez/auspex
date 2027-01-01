@@ -1,4 +1,4 @@
-use super::{install, Status, Version};
+use super::{install, release, Status, Version};
 use std::io::{Error, Result};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -32,7 +32,7 @@ impl Updater {
 
     /// Looks for a newer version. Calls `on_done` at the end.
     pub fn check(&mut self, on_done: impl FnOnce() + Send + 'static) {
-        if self.start(install::latest, on_done) {
+        if self.start(release::latest, on_done) {
             self.status = Status::Checking;
         }
     }
