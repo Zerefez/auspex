@@ -5,8 +5,8 @@
 use crate::features::cpu;
 use crate::platform::paths;
 use std::fs::File;
-use std::io::{Error, Result};
-use std::process::Command;
+use std::io::{Error, Result, Write};
+use std::process::{Command, Stdio};
 use std::thread::JoinHandle;
 
 /// All but the power of the CPU works without it.
@@ -18,7 +18,9 @@ const RULE: &str = "/etc/udev/rules.d/70-zervitor.rules";
 /// Both run as administrator, so nothing from outside gets into them but the number of the
 /// user, which `pkexec` sets itself. Nobody else can read the counters after that, since only
 /// their owner can. Parts of a chip have a second number and stay as they are.
-const ALLOW: &str = r#"
+///
+/// The brackets keep the shell from starting before it has read all of it.
+const ALLOW: &str = r#"{
 set -e
 umask 022
 user=$((PKEXEC_UID))
@@ -31,14 +33,16 @@ udevadm control --reload || true
 for chip in /sys/class/powercap/intel-rapl:[0-9] /sys/class/powercap/intel-rapl:[0-9][0-9]; do
   if [ -e "$chip/energy_uj" ]; then chown "$user" "$chip/energy_uj"; fi
 done
+}
 "#;
-const TAKE_BACK: &str = r#"
+const TAKE_BACK: &str = r#"{
 set -e
 rm -f /etc/udev/rules.d/70-zervitor.rules
 udevadm control --reload || true
 for chip in /sys/class/powercap/intel-rapl:[0-9] /sys/class/powercap/intel-rapl:[0-9][0-9]; do
   if [ -e "$chip/energy_uj" ]; then chown 0 "$chip/energy_uj"; fi
 done
+}
 "#;
 
 const ASK_FOR_PASSWORD: &str = "pkexec";
@@ -60,7 +64,7 @@ pub fn is_installed() -> bool {
 /// Lets the user read the counters. Calls `on_done` at the end.
 pub fn install(on_done: impl FnOnce() + Send + 'static) -> JoinHandle<Result<()>> {
     std::thread::spawn(move || {
-        let result = as_administrator(ALLOW);
+        let result = as_administrator("Zervitor: show the CPU power", ALLOW);
         on_done();
         result.map(drop)
     })
@@ -78,16 +82,25 @@ fn is_for(rule: &str, user: u32) -> bool {
 
 /// Takes back what `install` did.
 pub fn uninstall() -> Result<()> {
-    if was_allowed() && !as_administrator(TAKE_BACK)? {
+    if was_allowed() && !as_administrator("Zervitor: no longer show the CPU power", TAKE_BACK)? {
         return Err(Error::other("It needs your password to take back the access to the CPU power."));
     }
     Ok(())
 }
 
-/// Whether the user has agreed.
-fn as_administrator(script: &str) -> Result<bool> {
+/// Whether the user has agreed. The window for the password shows the whole command, so that has
+/// the `reason` in it, which the shell ignores, and not the script.
+fn as_administrator(reason: &str, script: &str) -> Result<bool> {
     const CLOSED: i32 = 126;
-    let output = Command::new(ASK_FOR_PASSWORD).args(["--disable-internal-agent", "/bin/sh", "-c", script]).output()?;
+    let mut asking = Command::new(ASK_FOR_PASSWORD)
+        .args(["--disable-internal-agent", "/bin/sh", "-s", reason])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // If it has ended already, its answer says more than an error here.
+    let _ = asking.stdin.take().map(|mut input| input.write_all(script.as_bytes()));
+    let output = asking.wait_with_output()?;
     match output.status.code() {
         Some(0) => Ok(true),
         Some(CLOSED) => Ok(false),
@@ -103,6 +116,24 @@ fn as_administrator(script: &str) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nothing_runs_if_a_part_of_a_script_is_missing() {
+        for script in [ALLOW, TAKE_BACK] {
+            let check = |script: &str| {
+                let mut shell = Command::new("/bin/sh");
+                shell.args(["-n", "-s", "a reason"]).stdin(Stdio::piped());
+                let mut shell = shell.stderr(Stdio::null()).spawn().unwrap();
+                shell.stdin.take().unwrap().write_all(script.as_bytes()).unwrap();
+                shell.wait().unwrap().success()
+            };
+            assert!(check(script));
+            let lines: Vec<&str> = script.lines().collect();
+            for length in 1..lines.len() {
+                assert!(!check(&lines[..length].join("\n")), "{length} lines");
+            }
+        }
+    }
 
     #[test]
     fn the_scripts_and_the_rule_belong_together() {
