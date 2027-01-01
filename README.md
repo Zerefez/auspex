@@ -10,13 +10,14 @@ Try the interactive preview at [zervitor.app](https://zervitor.app), read the [C
 
 ## Install
 
-Pick your system: **[Windows](#windows)** or **[Linux](#linux)**. There is no account and no setup program. Zervitor is a single file.
+There is no account and no setup program. Zervitor is a single file. Click your system for the steps.
 
-### Windows
+<details>
+<summary><h3>Windows</h3></summary>
 
 For Windows 10 and 11. Pausing programs needs Windows 11.
 
-1. **Download [`zervitor.exe`](https://github.com/Zerefez/zervitor/releases/latest/download/zervitor.exe).** It fits most PCs. If yours has an ARM or a 32-bit processor, take the file from [this table](#which-file-for-windows).
+1. **Download [`zervitor.exe`](https://github.com/Zerefez/zervitor/releases/latest/download/zervitor.exe).** It fits most PCs. For others, open **ARM or 32-bit PC** below.
 2. **Open the file.** Windows may warn you, because the program isn't signed. If you trust it, pick **More info**, then **Run anyway**.
 3. **Say yes to administrator rights.** Windows gives the sensors to nobody else.
 4. **Say yes to PawnIO**, a free driver. Windows has no other way to read CPU temperature and fans. If you say no, the rest still works.
@@ -25,7 +26,8 @@ For Windows 10 and 11. Pausing programs needs Windows 11.
 
 **Update:** open **Settings** and click **Update** when a new version is ready.
 
-#### Which file for Windows
+<details>
+<summary><b>ARM or 32-bit PC</b></summary>
 
 Look under **Settings > System > About**, at **System type**.
 
@@ -35,11 +37,12 @@ Look under **Settings > System > About**, at **System type**.
 | 64-bit operating system, ARM-based processor (such as Snapdragon) | [`zervitor-arm64.exe`](https://github.com/Zerefez/zervitor/releases/latest/download/zervitor-arm64.exe) | No CPU temperature, CPU fan or pump. CPU power only on some PCs |
 | 32-bit operating system, x86-based processor | [`zervitor-x86.exe`](https://github.com/Zerefez/zervitor/releases/latest/download/zervitor-x86.exe) | The same as on ARM |
 
-#### With a package manager
+</details>
 
-Use this instead of steps 1 and 2, if you already have Scoop or Chocolatey. Both pick the right file by themselves.
+<details>
+<summary><b>With Scoop</b></summary>
 
-**[Scoop](https://scoop.sh)**
+[Scoop](https://scoop.sh) picks the right file by itself.
 
 1. Install it:
 
@@ -51,7 +54,12 @@ Use this instead of steps 1 and 2, if you already have Scoop or Chocolatey. Both
 
 For a newer version, quit Zervitor and run `scoop update zervitor`. To find it with `scoop search` too, add it as a bucket first: `scoop bucket add zervitor https://github.com/Zerefez/zervitor`, then `scoop install zervitor`.
 
-**[Chocolatey](https://community.chocolatey.org/packages/zervitor)**, which can be a version behind
+</details>
+
+<details>
+<summary><b>With Chocolatey</b></summary>
+
+[Chocolatey](https://community.chocolatey.org/packages/zervitor) picks the right file by itself. It can be a version behind.
 
 1. Open a terminal as administrator and install it:
 
@@ -63,7 +71,12 @@ For a newer version, quit Zervitor and run `scoop update zervitor`. To find it w
 
 For a newer version, run `choco upgrade zervitor`.
 
-### Linux
+</details>
+
+</details>
+
+<details>
+<summary><h3>Linux</h3></summary>
 
 For 64-bit Intel and AMD processors, and distributions from 2022 or later, on X11 and Wayland.
 
@@ -81,6 +94,8 @@ For 64-bit Intel and AMD processors, and distributions from 2022 or later, on X1
 **Update:** open **Settings** and click **Update** when a new version is ready.
 
 Linux is new since 0.7.0. It was tested on Ubuntu in virtual machines, which have no real sensors. If a temperature, fan or graphics card is missing or wrong on your PC, please [open an issue](https://github.com/Zerefez/zervitor/issues). The [guide](docs/guide.md#on-linux) has the few differences from Windows.
+
+</details>
 
 ## How to use it
 
