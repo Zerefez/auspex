@@ -143,6 +143,9 @@ enum Next {
 impl App {
     fn run(mut self, inbox: &Receiver<Event>) {
         self.controller.introduce();
+        if std::env::args().nth(1).as_deref() == Some(startup::OPEN) {
+            self.controller.act(Action::AskedToOpen);
+        }
         loop {
             let next_timer = self.hover_ends.into_iter().chain(self.away_ends).min();
             let event = match next_timer {

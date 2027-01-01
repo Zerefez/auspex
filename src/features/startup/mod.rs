@@ -10,7 +10,7 @@ mod windows;
 #[cfg(target_os = "linux")]
 pub use linux::{disable, enable, is_enabled};
 #[cfg(target_os = "linux")]
-pub use menu::{add_to_menu, remove_from_menu};
+pub use menu::{add_to_menu, remove_from_menu, OPEN};
 #[cfg(windows)]
 pub use windows::{disable, enable, is_enabled, replace};
 
