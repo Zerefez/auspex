@@ -69,8 +69,10 @@ const SERVE_FILES: &[&str] = &[
     "crossdevice",
 ];
 
+/// Looks for some whole words in a text from `words`, where each begins behind a space.
 pub fn has(text: &str, word: &str) -> bool {
-    text.match_indices(word).any(|(at, _)| text[..at].ends_with(' ') && text[at + word.len()..].starts_with(' '))
+    let is_here = |space: usize| text[space + 1..].strip_prefix(word).is_some_and(|rest| rest.starts_with(' '));
+    text.match_indices(' ').any(|(space, _)| is_here(space))
 }
 
 /// What rules out a part of a program, whatever it is called.
@@ -83,10 +85,11 @@ pub fn is_untouchable(part: &Part) -> bool {
 pub fn limits(root: &Part, synced: &[String]) -> Limits {
     let Some(path) = &root.path else { return Limits::LeftAlone };
     let says = words(&format!("{} {} {}", own_path(path), root.maker, root.description).to_lowercase());
-    if LEFT_ALONE.iter().chain(system::LEFT_ALONE).any(|word| has(&says, word)) {
+    // Most of what runs belongs to the system, which takes less time to see than the rest.
+    let limits = system::limits(path, &says);
+    if limits == Limits::LeftAlone || LEFT_ALONE.iter().chain(system::LEFT_ALONE).any(|word| has(&says, word)) {
         return Limits::LeftAlone;
     }
-    let limits = system::limits(path, &says);
     if root.has_terminal
         || SERVE_FILES.iter().copied().chain(synced.iter().map(String::as_str)).any(|word| has(&says, word))
     {
@@ -116,6 +119,17 @@ mod tests {
             (r"c:\users\razer\appdata\local\notes\notes.exe", ""),
         ] {
             assert_eq!(limits(&part(path, maker), &[]), Limits::None, "{path}");
+        }
+    }
+
+    #[test]
+    fn only_whole_words_are_found() {
+        let text = words("Easy Anti-Cheat (x64) cheating");
+        for word in ["Easy", "Easy Anti Cheat", "x64", "cheating"] {
+            assert!(has(&text, word), "{word}");
+        }
+        for word in ["eas", "asy", "cheat", "Anti x64", "cheating more", ""] {
+            assert!(!has(&text, word), "{word}");
         }
     }
 
