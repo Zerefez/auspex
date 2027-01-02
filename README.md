@@ -40,6 +40,23 @@ Look under **Settings > System > About**, at **System type**.
 </details>
 
 <details>
+<summary><b>With winget</b></summary>
+
+winget comes with Windows 11 and most Windows 10 PCs, and picks the right file by itself. It can be a version behind.
+
+1. Install it:
+
+   ```
+   winget install Zerefez.Zervitor
+   ```
+
+2. Open a new terminal, type `zervitor`, and go on with step 3 above.
+
+For a newer version, quit Zervitor and run `winget upgrade Zerefez.Zervitor`.
+
+</details>
+
+<details>
 <summary><b>With Scoop</b></summary>
 
 [Scoop](https://scoop.sh) picks the right file by itself.
@@ -121,7 +138,7 @@ The system, security, drivers and cheat protection are left alone. Don't pause a
 
 ## Uninstall
 
-Open **Settings** and click **Uninstall**. With Scoop, run `scoop uninstall zervitor`, or with Chocolatey, run `choco uninstall zervitor`.
+Open **Settings** and click **Uninstall**. With Scoop, run `scoop uninstall zervitor`, or with Chocolatey, run `choco uninstall zervitor`. With winget, click **Uninstall** first, and then run `winget uninstall Zerefez.Zervitor`.
 
 All of them also remove the settings, and let the programs you closed start by themselves again. On Windows, the driver PawnIO stays, since other tools such as Fan Control may use it. You can remove it in Windows, under **Installed apps**.
 
