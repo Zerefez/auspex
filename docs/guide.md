@@ -16,6 +16,8 @@ Everything Zervitor does, in detail. The short version is in the [readme](../REA
 
 HWiNFO and Fan Control are not needed.
 
+**MSI Afterburner keeps a laptop's separate card awake.** It asks the card for its values all the time. On an ASUS laptop with an RTX 3070, it woke the card every second or two. Zervitor then shows the card at 0 % load, but with a temperature and about 27 W. That uses battery and makes heat, so close Afterburner if you want the card to sleep. Leave it open if you want the card to stay awake. Other programs that read the card can do the same. With Afterburner closed and Zervitor open, that card stayed asleep.
+
 PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Zervitor doesn't offer to install it, and the title says "No CPU temperature". What Windows calls thermal zones is left out, since they can be any place inside the PC. The 32-bit version only runs on 32-bit Windows, because a 64-bit Windows would hide from it what starts with Windows.
 
 ## Controls
