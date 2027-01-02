@@ -124,6 +124,10 @@ Linux is new since 0.7.0. It was tested on Ubuntu in virtual machines, which hav
 
 Drag it up or down to move it. Right-click it for the menu. Teal is normal, orange is warm, red is too hot.
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Zervitor sliding out from the screen edge, showing cool, warm and hot temperatures, pausing background apps, and switching between dark and light themes" width="340" />
+</p>
+
 ## Free up RAM
 
 ![The Programs page and the settings](docs/pages.png)
