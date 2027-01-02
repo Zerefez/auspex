@@ -8,6 +8,10 @@ See the temperatures, load, fans, RAM and power of your PC in a widget that auto
 
 Try the interactive preview at [zervitor.app](https://zervitor.app), read the [CPU temperature and RAM guide](https://zervitor.app/windows-11-cpu-temperature-and-ram), or see [how Zervitor compares to HWiNFO, Task Manager and LibreHardwareMonitor](https://zervitor.app/compare).
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Zervitor sliding out from the screen edge, showing cool, warm and hot temperatures, pausing background apps, and switching between dark and light themes" width="340" />
+</p>
+
 ## Install
 
 There is no account and no setup program. Zervitor is a single file. Click your system for the steps.
@@ -123,10 +127,6 @@ Linux is new since 0.7.0. It was tested on Ubuntu in virtual machines, which hav
 3. Click to open everything. Click the pin to keep it open.
 
 Drag it up or down to move it. Right-click it for the menu. Teal is normal, orange is warm, red is too hot.
-
-<p align="center">
-  <img src="docs/demo.gif" alt="Zervitor sliding out from the screen edge, showing cool, warm and hot temperatures, pausing background apps, and switching between dark and light themes" width="340" />
-</p>
 
 ## Free up RAM
 
