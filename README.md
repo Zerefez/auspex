@@ -21,7 +21,7 @@ There is no account and no setup program. Zervitor is a single file. Click your 
 
 For Windows 10 and 11. Pausing programs needs Windows 11.
 
-1. **Download [`zervitor.exe`](https://github.com/Zerefez/zervitor/releases/latest/download/zervitor.exe).** It fits most PCs. For others, open **ARM or 32-bit PC** below.
+1. **Download [`zervitor.exe`](https://github.com/Zerefez/zervitor/releases/latest/download/zervitor.exe).** It fits most PCs. For others, see **ARM or 32-bit PC** below.
 2. **Open the file.** Windows may warn you, because the program isn't signed. If you trust it, pick **More info**, then **Run anyway**.
 3. **Say yes to administrator rights.** Windows gives the sensors to nobody else.
 4. **Say yes to PawnIO**, a free driver. Windows has no other way to read CPU temperature and fans. If you say no, the rest still works.
@@ -30,8 +30,7 @@ For Windows 10 and 11. Pausing programs needs Windows 11.
 
 **Update:** open **Settings** and click **Update** when a new version is ready.
 
-<details>
-<summary><b>ARM or 32-bit PC</b></summary>
+#### ARM or 32-bit PC
 
 Look under **Settings > System > About**, at **System type**.
 
@@ -41,10 +40,7 @@ Look under **Settings > System > About**, at **System type**.
 | 64-bit operating system, ARM-based processor (such as Snapdragon) | [`zervitor-arm64.exe`](https://github.com/Zerefez/zervitor/releases/latest/download/zervitor-arm64.exe) | No CPU temperature, CPU fan or pump. CPU power only on some PCs |
 | 32-bit operating system, x86-based processor | [`zervitor-x86.exe`](https://github.com/Zerefez/zervitor/releases/latest/download/zervitor-x86.exe) | The same as on ARM |
 
-</details>
-
-<details>
-<summary><b>With winget</b></summary>
+#### With winget
 
 winget comes with Windows 11 and most Windows 10 PCs, and picks the right file by itself. It can be a version behind.
 
@@ -58,10 +54,7 @@ winget comes with Windows 11 and most Windows 10 PCs, and picks the right file b
 
 For a newer version, quit Zervitor and run `winget upgrade Zerefez.Zervitor`.
 
-</details>
-
-<details>
-<summary><b>With Scoop</b></summary>
+#### With Scoop
 
 [Scoop](https://scoop.sh) picks the right file by itself.
 
@@ -75,10 +68,7 @@ For a newer version, quit Zervitor and run `winget upgrade Zerefez.Zervitor`.
 
 For a newer version, quit Zervitor and run `scoop update zervitor`. To find it with `scoop search` too, add it as a bucket first: `scoop bucket add zervitor https://github.com/Zerefez/zervitor`, then `scoop install zervitor`.
 
-</details>
-
-<details>
-<summary><b>With Chocolatey</b></summary>
+#### With Chocolatey
 
 [Chocolatey](https://community.chocolatey.org/packages/zervitor) picks the right file by itself. It can be a version behind.
 
@@ -91,8 +81,6 @@ For a newer version, quit Zervitor and run `scoop update zervitor`. To find it w
 2. Open **Zervitor** from the Start menu, and go on with step 3 above.
 
 For a newer version, run `choco upgrade zervitor`.
-
-</details>
 
 </details>
 
