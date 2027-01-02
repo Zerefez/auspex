@@ -17,6 +17,6 @@ x86=$(checksum zervitor-x86.exe)
 arm64=$(checksum zervitor-arm64.exe)
 
 mkdir "$folder"
-cp -r "$(dirname "$0")"/{zervitor.json,winget,chocolatey} "$folder"
+cp -R "$(dirname "$0")"/{zervitor.json,winget,chocolatey} "$folder"
 sed -i -e "s|@VERSION@|$version|" -e "s|@ADDRESS@|$address|" -e "s|@X64@|$x64|" -e "s|@X86@|$x86|" -e "s|@ARM64@|$arm64|" \
   "$folder"/zervitor.json "$folder"/winget/*.yaml "$folder"/chocolatey/{*.nuspec,tools/*.ps1}
