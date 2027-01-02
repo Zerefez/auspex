@@ -1,0 +1,2 @@
+# Bash and the package managers need these the same on every system.
+packaging/** text=auto eol=lf

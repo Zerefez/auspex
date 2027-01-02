@@ -32,19 +32,16 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-**Scoop, winget and Chocolatey:** `packaging/` has the files that describe Zervitor to them. Each release fills in the version and checksums with `packaging/make.sh`, and publishes `zervitor.json` for Scoop. It then commits the same file to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release. The files for winget go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with a pull request:
+**Scoop, winget and Chocolatey:** `packaging/` has the files that describe Zervitor to them. `packaging/make.sh` fills in the version and checksums, and each release sends them on:
+
+- **Scoop:** the release has `zervitor.json`. The same file is committed to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release.
+- **Chocolatey:** the package is built and sent in. The secret `CHOCOLATEY_API_KEY` is the API key from the account at [community.chocolatey.org](https://community.chocolatey.org/account).
+- **winget:** `packaging/send-winget.sh` opens a pull request at [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). The secret `WINGET_TOKEN` is a [classic token](https://github.com/settings/tokens) with `public_repo`, from the account that has a fork of that repository.
+
+Chocolatey and Microsoft look at each version before people get it. Without its secret, a step is left out with a warning. To try again, for example after a token has expired, run the workflow **Packages** with the tag. It skips what was already sent:
 
 ```
-gh release download v0.7.0 --pattern SHA256SUMS.txt
-packaging/make.sh 0.7.0 SHA256SUMS.txt packages
-winget validate packages/winget
-```
-
-The same folder then has the package for Chocolatey. Build it on a PC with Chocolatey, and send it in with the API key from your account at [community.chocolatey.org](https://community.chocolatey.org/account):
-
-```
-choco pack packages/chocolatey/zervitor.nuspec
-choco push zervitor.0.7.0.nupkg --source https://push.chocolatey.org/ --api-key <key>
+gh workflow run packages.yml -f tag=v0.7.2
 ```
 
 **See the downloads:** the readme shows how often `zervitor.exe` was downloaded, over all versions. Updates count too. For each file of each version:

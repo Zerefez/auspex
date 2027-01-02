@@ -83,3 +83,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update the Scoop bucket to version ${GITHUB_REF_NAME#v}"
           git push
+
+  packages:
+    name: Packages
+    needs: publish
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}

@@ -1,0 +1,77 @@
+name: Packages
+
+# Sends a published version to Chocolatey and winget. Each release does it by itself.
+# By hand it sends a version again after something went wrong. What is there already stays.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      CHOCOLATEY_API_KEY:
+      WINGET_TOKEN:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A published version, such as v0.7.2
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ inputs.tag }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  chocolatey:
+    name: Chocolatey
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the package
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS.txt
+          packaging/make.sh "${TAG#v}" SHA256SUMS.txt packages
+          choco pack packages/chocolatey/zervitor.nuspec
+      - name: Send it
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        run: |
+          version=${TAG#v}
+          if [ -z "$CHOCOLATEY_API_KEY" ]; then
+            echo "::warning::Not sent to Chocolatey, because the secret CHOCOLATEY_API_KEY is missing."
+          elif curl -sf -o /dev/null "https://community.chocolatey.org/api/v2/Packages(Id='zervitor',Version='$version')"; then
+            echo "Chocolatey already has $version."
+          else
+            choco push "zervitor.$version.nupkg" --source https://push.chocolatey.org/ --api-key "$CHOCOLATEY_API_KEY"
+          fi
+
+  winget:
+    name: winget
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fill in the files
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS.txt
+          packaging/make.sh "${TAG#v}" SHA256SUMS.txt packages
+          # 40 means only warnings. The winget here is older than the format of the files, and says so.
+          winget validate --manifest packages/winget --disable-interactivity || [ $? = 40 ]
+      - name: Open the pull request
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [ -z "$WINGET_TOKEN" ]; then
+            echo "::warning::Not sent to winget, because the secret WINGET_TOKEN is missing."
+          else
+            GH_TOKEN=$WINGET_TOKEN packaging/send-winget.sh "${TAG#v}" packages/winget
+          fi
