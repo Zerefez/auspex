@@ -3,6 +3,7 @@
 mod bus_lock;
 mod com;
 pub mod counters;
+mod device;
 pub mod download;
 pub mod file_info;
 mod handle;
@@ -23,8 +24,10 @@ pub mod sound;
 pub mod tasks;
 pub mod thread;
 pub mod windows;
+pub mod wmi;
 
 pub use bus_lock::BusLock;
+pub use device::{is_laptop, Device};
 pub use handle::Handle;
 pub use host::{Bitmap, Host, Part};
 pub use library::Library;

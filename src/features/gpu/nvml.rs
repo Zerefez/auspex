@@ -1,9 +1,16 @@
-//! NVIDIA's own library, which comes with its driver. The kernel has nothing about these cards.
+//! NVIDIA's own library, which comes with its driver. The kernel of Linux has nothing about these
+//! cards. On Windows it is only for those whose power Windows does not know, since it takes 20 MB.
 //! https://docs.nvidia.com/deploy/nvml-api/
 
+use super::{GpuReading, GIB};
 use crate::platform::Library;
 use std::ffi::{c_char, c_int, c_uint, c_ulonglong, c_void, CString};
 use std::ptr::null_mut;
+
+#[cfg(windows)]
+const LIBRARY: &str = "nvml.dll";
+#[cfg(target_os = "linux")]
+const LIBRARY: &std::ffi::CStr = c"libnvidia-ml.so.1";
 
 type Handle = *mut c_void;
 type Simple = extern "C" fn() -> c_int;
@@ -57,7 +64,7 @@ unsafe impl Send for Nvml {}
 impl Nvml {
     /// `address` is the card's place, such as "0000:01:00.0".
     pub fn open(address: &str) -> Option<Self> {
-        let library = Library::from_system(c"libnvidia-ml.so.1")?;
+        let library = Library::from_system(LIBRARY)?;
         // SAFETY: the types follow NVIDIA's public header, nvml.h.
         let (start, find, mut nvml) = unsafe {
             let start: Simple = library.function(c"nvmlInit_v2")?;
@@ -82,6 +89,23 @@ impl Nvml {
         (start() == 0 && find(address.as_ptr(), &mut nvml.card) == 0).then_some(nvml)
     }
 
+    /// `None` if the driver does not answer any more, as after an update.
+    pub fn read(&self, with_load: bool, with_clock: bool) -> Option<GpuReading> {
+        let memory = self.memory();
+        Some(GpuReading {
+            celsius: Some(self.celsius()?),
+            load: with_load.then(|| self.load()).flatten(),
+            watts: self.watts(),
+            max_watts: self.max_watts(),
+            megahertz: with_clock.then(|| self.megahertz()).flatten(),
+            memory_gib: memory.map(|(used, _)| used / GIB),
+            memory_total_gib: memory.map(|(_, total)| total / GIB),
+            fan_rpm: self.fan_rpm(),
+            fan_percent: self.fan_percent(),
+            ..Default::default()
+        })
+    }
+
     fn about(&self, ask: AskAbout, what: c_uint) -> Option<f64> {
         let mut answer = 0;
         (ask(self.card, what, &mut answer) == 0).then(|| f64::from(answer))
@@ -92,40 +116,40 @@ impl Nvml {
         (ask(self.card, &mut answer) == 0).then(|| f64::from(answer))
     }
 
-    pub fn celsius(&self) -> Option<f64> {
+    fn celsius(&self) -> Option<f64> {
         const CHIP: c_uint = 0;
         self.about(self.temperature, CHIP)
     }
 
-    pub fn megahertz(&self) -> Option<f64> {
+    fn megahertz(&self) -> Option<f64> {
         const GRAPHICS: c_uint = 0;
         self.about(self.clock, GRAPHICS)
     }
 
-    pub fn load(&self) -> Option<f64> {
+    fn load(&self) -> Option<f64> {
         let mut loads = Loads::default();
         ((self.load)(self.card, &mut loads) == 0).then(|| f64::from(loads.graphics))
     }
 
     /// Used and total, in bytes.
-    pub fn memory(&self) -> Option<(f64, f64)> {
+    fn memory(&self) -> Option<(f64, f64)> {
         let mut memory = Memory::default();
         ((self.memory)(self.card, &mut memory) == 0).then_some((memory.used as f64, memory.total as f64))
     }
 
-    pub fn watts(&self) -> Option<f64> {
+    fn watts(&self) -> Option<f64> {
         self.number(self.power).map(|milli| milli / 1000.0)
     }
 
-    pub fn max_watts(&self) -> Option<f64> {
+    fn max_watts(&self) -> Option<f64> {
         self.number(self.power_limit).map(|milli| milli / 1000.0)
     }
 
-    pub fn fan_percent(&self) -> Option<f64> {
+    fn fan_percent(&self) -> Option<f64> {
         self.number(self.fan_percent)
     }
 
-    pub fn fan_rpm(&self) -> Option<f64> {
+    fn fan_rpm(&self) -> Option<f64> {
         const VERSION: c_uint = 1 << 24;
         let mut speed = FanSpeed { version: VERSION | size_of::<FanSpeed>() as c_uint, fan: 0, rpm: 0 };
         (self.fan_speed?(self.card, &mut speed) == 0).then(|| f64::from(speed.rpm))

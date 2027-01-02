@@ -11,7 +11,7 @@ pub enum Reading {
 }
 
 impl Reading {
-    /// From top to bottom in the open panel.
+    /// From top to bottom, in the open panel and in the strip.
     pub const ALL: [Reading; 6] =
         [Reading::Cpu, Reading::Gpu, Reading::BuiltInGpu, Reading::Fans, Reading::Memory, Reading::Power];
 

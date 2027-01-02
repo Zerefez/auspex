@@ -182,12 +182,13 @@ impl Sensors {
         }
     }
 
-    fn read_built_in_gpu(&mut self, wanted: bool, load: Ask) -> GpuReading {
+    fn read_built_in_gpu(&mut self, wanted: bool, load: Ask, with_clock: bool) -> GpuReading {
         if !(wanted && self.has_built_in_gpu) {
             self.built_in_gpu = None;
             return GpuReading::default();
         }
-        self.built_in_gpu.get_or_insert_with(|| GpuMonitor::open(Kind::BuiltIn)).read(load, false)
+        let card = self.built_in_gpu.get_or_insert_with(|| GpuMonitor::open(Kind::BuiltIn));
+        card.read(load, with_clock, || self.cpu.graphics())
     }
 
     fn read(&mut self, wanted: Wanted) -> Snapshot {
@@ -208,15 +209,17 @@ impl Sensors {
         if load != Ask::No {
             self.speeds = self.fans.read();
         }
-        let mut gpu = self.gpu.read(load, with_gpu_clock);
+        // First, since it also knows some of built-in graphics.
+        let cpu = self.cpu.read(with_numbers);
+        let mut gpu = self.gpu.read(load, with_gpu_clock, || self.cpu.graphics());
         // The last clock is good for a second, but not until the user looks at the numbers again.
         gpu.megahertz = gpu.megahertz.filter(|_| with_numbers);
         Snapshot {
-            cpu: self.cpu.read(with_numbers),
+            cpu,
             gpu,
             has_built_in_gpu: self.has_built_in_gpu,
             needs_power_permission: self.can_ask_for_permission && !self.has_driver,
-            built_in_gpu: self.read_built_in_gpu(wanted.built_in_gpu, load),
+            built_in_gpu: self.read_built_in_gpu(wanted.built_in_gpu, load, with_gpu_clock),
             memory: self.memory.read(),
             fans: self.speeds.clone(),
             problem: self.problem(),

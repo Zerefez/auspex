@@ -1,10 +1,11 @@
-//! Reads fan speeds from the motherboard's sensor chip. It never sets a fan speed.
+//! Reads fan speeds from the motherboard's sensor chip, or from the firmware of a laptop. It never
+//! sets a fan speed.
 
 use super::board::{index_of, Header};
 use super::counters::{ite_count, nuvoton_count, nuvoton_speed};
 use super::detect::{detect, Found, Layout};
-use super::BoardFans;
-use crate::platform::{registry, BusLock, PawnIo};
+use super::{BoardFans, LaptopFans};
+use crate::platform::{is_laptop, registry, BusLock, PawnIo};
 
 const MODULE: &[u8] = include_bytes!("../../../modules/LpcIO.bin");
 
@@ -103,6 +104,8 @@ impl FanChip {
 
 pub struct FanMonitor {
     chip: Option<FanChip>,
+    in_laptop: bool,
+    laptop: Option<LaptopFans>,
     cpu: Option<usize>,
     pump: Option<usize>,
 }
@@ -112,18 +115,23 @@ impl FanMonitor {
         let board = registry::board_name();
         FanMonitor {
             chip: FanChip::open().ok(),
+            in_laptop: is_laptop(),
+            laptop: LaptopFans::open().ok(),
             cpu: index_of(&board, Header::Cpu),
             pump: index_of(&board, Header::Pump),
         }
     }
 
     pub fn works(&self) -> bool {
-        self.chip.is_some()
+        self.chip.is_some() || self.laptop.is_some()
     }
 
     pub fn read(&self) -> BoardFans {
+        if let Some(laptop) = &self.laptop {
+            return laptop.read();
+        }
         let headers = [self.cpu, self.pump];
         let [cpu, pump] = self.chip.as_ref().map_or([None; 2], |chip| chip.speeds(headers));
-        BoardFans { cpu, pump }
+        BoardFans { cpu, pump, in_laptop: self.in_laptop, ..Default::default() }
     }
 }

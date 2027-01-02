@@ -43,7 +43,7 @@ impl GpuSensor {
         let known = GpuReading { name: self.card.name.clone(), built_in: self.card.built_in, ..Default::default() };
         if self.card.is_asleep() {
             self.let_go();
-            return Some(GpuReading { load: Some(0.0), ..known });
+            return Some(GpuReading { load: Some(0.0), watts: Some(0.0), ..known });
         }
         if let Some((_, before)) = self.rest.as_ref().filter(|(until, _)| Instant::now() < *until) {
             return Some(before.clone());
@@ -54,7 +54,7 @@ impl GpuSensor {
                 if library.is_none() {
                     *library = Nvml::open(&self.card.address);
                 }
-                of_nvidia(library.as_ref()?, load != Ask::No, with_clock)?
+                library.as_ref()?.read(load != Ask::No, with_clock)?
             }
         };
         self.load = if load == Ask::No { self.load } else { now.load };
@@ -75,23 +75,6 @@ impl GpuSensor {
             *library = None;
         }
     }
-}
-
-/// `None` if the driver does not answer any more, as after an update.
-fn of_nvidia(card: &Nvml, with_load: bool, with_clock: bool) -> Option<GpuReading> {
-    let memory = card.memory();
-    Some(GpuReading {
-        celsius: Some(card.celsius()?),
-        load: with_load.then(|| card.load()).flatten(),
-        watts: card.watts(),
-        max_watts: card.max_watts(),
-        megahertz: with_clock.then(|| card.megahertz()).flatten(),
-        memory_gib: memory.map(|(used, _)| used / GIB),
-        memory_total_gib: memory.map(|(_, total)| total / GIB),
-        fan_rpm: card.fan_rpm(),
-        fan_percent: card.fan_percent(),
-        ..Default::default()
-    })
 }
 
 /// The files of AMD's driver, of both of Intel's, and of the free one for NVIDIA. Each has only
@@ -195,7 +178,7 @@ mod tests {
     fn a_sleeping_card_is_not_asked() {
         let pc = Sample::new(&[("power/runtime_status", "suspended"), ("gpu_busy_percent", "37")]);
         let r = sensor(&pc).read(Ask::Yes, true).unwrap();
-        assert_eq!((r.load, r.celsius), (Some(0.0), None));
+        assert_eq!((r.load, r.watts, r.celsius), (Some(0.0), Some(0.0), None));
         pc.write("power/runtime_status", "active");
         assert_eq!(sensor(&pc).read(Ask::Yes, true).unwrap().load, Some(37.0));
     }

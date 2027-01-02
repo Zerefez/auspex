@@ -38,7 +38,7 @@ impl FanMonitor {
     /// In rpm. 0 means stopped or empty.
     pub fn read(&self) -> BoardFans {
         let speed = |file: &Option<PathBuf>| sysfs::number(file.as_ref()?);
-        BoardFans { cpu: speed(&self.cpu), pump: speed(&self.pump) }
+        BoardFans { cpu: speed(&self.cpu), pump: speed(&self.pump), ..Default::default() }
     }
 }
 

@@ -92,15 +92,11 @@ impl Snapshot {
         }
     }
 
-    /// From top to bottom in the peek rail and the strip.
+    /// In the peek rail and the strip, in the same order as in the open panel.
     pub fn cells(&self, shown: Shown) -> Vec<Cell> {
-        use Reading::*;
-        const ORDER: [Reading; 6] = [Cpu, Gpu, Memory, Power, Fans, BuiltInGpu];
-        ORDER
-            .into_iter()
-            .filter(|r| shown.has(*r) && self.has(*r))
-            .map(|r| self.section(r, |section| section.cell()))
-            .collect()
+        let mut cells = Vec::new();
+        self.visit_sections(shown, |_, section| cells.push(section.cell()));
+        cells
     }
 
     /// The most serious tone, and what to say about it. Readings the user has turned
@@ -146,5 +142,13 @@ mod tests {
         assert_eq!(count(true, Shown::default()), 5);
         assert_eq!(count(false, wanted), 5);
         assert_eq!(count(true, wanted), 6);
+    }
+
+    #[test]
+    fn cells_are_in_the_order_of_the_panel() {
+        let snapshot = Snapshot { has_built_in_gpu: true, ..Default::default() };
+        let shown = Shown::default().toggled(Reading::BuiltInGpu);
+        let labels: Vec<_> = snapshot.cells(shown).iter().map(|cell| cell.label).collect();
+        assert_eq!(labels, ["CPU", "GPU", "iGPU", "Fans, rpm", "RAM", "Power"]);
     }
 }

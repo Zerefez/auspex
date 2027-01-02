@@ -1,10 +1,11 @@
 //! Reads an AMD Ryzen or Intel CPU. Nothing here changes a clock, voltage or limit.
 
+use super::graphics::Thermometer;
 use super::registers::*;
 use super::windows::WindowsCpu;
-use super::{mean, Clocks, HIGHEST_MEGAHERTZ};
+use super::{mean, BuiltInGraphics, Clocks, HIGHEST_MEGAHERTZ};
 use crate::platform::{registry, thread, BusLock, PawnIo};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::System::Threading::GetSystemTimes;
 
@@ -30,6 +31,7 @@ mod intel {
     pub const PACKAGE_TEMPERATURE: u64 = 0x1B1;
     pub const POWER_UNIT: u64 = 0x606;
     pub const PACKAGE_ENERGY: u64 = 0x611;
+    pub const GRAPHICS_ENERGY: u64 = 0x641;
 }
 
 pub struct CpuSensor {
@@ -38,7 +40,12 @@ pub struct CpuSensor {
     /// Stands in for the chip while that is missing.
     windows: Option<WindowsCpu>,
     cores_only: bool,
-    energy: Option<(Instant, u32)>,
+    meter: Meter,
+    graphics_meter: Meter,
+    /// From Windows, which tells it together with that of the CPU.
+    graphics_watts: Option<f64>,
+    /// Whether that was ever more than zero, which is then a real value too.
+    graphics_use_power: bool,
     times: Option<(u64, u64)>,
     cycles: Vec<Option<(Instant, u64)>>,
 }
@@ -52,13 +59,13 @@ struct Chip {
 
 enum Maker {
     Ryzen { pci: BusLock, family: u32, chiplets: Option<u64> },
-    Intel { max_celsius: Option<f64> },
+    Intel { max_celsius: Option<f64>, graphics: Thermometer },
 }
 
 #[derive(Clone, Copy)]
 enum Model {
     Ryzen { family: u32, model: u32 },
-    Intel,
+    Intel { model: u32 },
 }
 
 /// What the processor says about itself, from its registers EAX to EDX.
@@ -82,7 +89,7 @@ fn this_cpu() -> Result<Model, String> {
     let (family, model) = family_model(cpuid(1)[0]);
     match [b, d, c].map(u32::to_le_bytes).concat().as_slice() {
         b"AuthenticAMD" if matches!(family, 0x17 | 0x19 | ZEN_5) => Ok(Model::Ryzen { family, model }),
-        b"GenuineIntel" => Ok(Model::Intel),
+        b"GenuineIntel" => Ok(Model::Intel { model }),
         _ => Err(format!("not a Ryzen or Intel CPU (family {family:#x})")),
     }
 }
@@ -100,7 +107,7 @@ impl Chip {
     fn open() -> Result<Self, String> {
         match this_cpu()? {
             Model::Ryzen { family, model } => Chip::open_ryzen(family, model),
-            Model::Intel => Chip::open_intel(),
+            Model::Intel { model } => Chip::open_intel(model),
         }
     }
 
@@ -113,17 +120,18 @@ impl Chip {
     }
 
     /// Chips from before 2011 lack some of this, and then only that is missing.
-    fn open_intel() -> Result<Self, String> {
+    fn open_intel(model: u32) -> Result<Self, String> {
         let pawn = PawnIo::load(INTEL_MODULE)?;
         msr(&pawn, intel::PERFORMANCE_NOW).ok_or("the CPU did not answer")?;
-        let maker = Maker::Intel { max_celsius: msr(&pawn, intel::TEMPERATURE_TARGET).and_then(intel_max_celsius) };
+        let max_celsius = msr(&pawn, intel::TEMPERATURE_TARGET).and_then(intel_max_celsius);
+        let maker = Maker::Intel { max_celsius, graphics: Thermometer::new(model) };
         Ok(Chip { joules_per_step: msr(&pawn, intel::POWER_UNIT).map(energy_unit), maker, pawn })
     }
 
     fn celsius(&self) -> Option<f64> {
         match &self.maker {
             Maker::Ryzen { pci, .. } => package_celsius(self.smn(pci, ryzen::PACKAGE_TEMPERATURE)?),
-            Maker::Intel { max_celsius } => {
+            Maker::Intel { max_celsius, .. } => {
                 intel_celsius(msr(&self.pawn, intel::PACKAGE_TEMPERATURE)?, (*max_celsius)?)
             }
         }
@@ -140,6 +148,17 @@ impl Chip {
             Maker::Intel { .. } => intel::PACKAGE_ENERGY,
         };
         msr(&self.pawn, register).map(|steps| steps as u32)
+    }
+
+    /// A chip without graphics has no such counter, or one that never starts.
+    fn graphics_energy(&self) -> Option<u32> {
+        let Maker::Intel { .. } = self.maker else { return None };
+        msr(&self.pawn, intel::GRAPHICS_ENERGY).map(|steps| steps as u32).filter(|steps| *steps != 0)
+    }
+
+    fn graphics_celsius(&mut self) -> Option<f64> {
+        let Maker::Intel { max_celsius, graphics } = &mut self.maker else { return None };
+        graphics.celsius((*max_celsius)?)
     }
 
     /// Of the processor this runs on.
@@ -174,7 +193,18 @@ impl CpuSensor {
         };
         let cycles = vec![None; thread::logical_cpus() as usize];
         let windows = chip.is_none().then(WindowsCpu::open);
-        CpuSensor { chip, problem, windows, cores_only: false, energy: None, times: None, cycles }
+        CpuSensor {
+            chip,
+            problem,
+            windows,
+            cores_only: false,
+            meter: Meter::default(),
+            graphics_meter: Meter::default(),
+            graphics_watts: None,
+            graphics_use_power: false,
+            times: None,
+            cycles,
+        }
     }
 
     /// Why the temperature is missing, if it is. Power and clocks then come from Windows.
@@ -194,7 +224,7 @@ impl CpuSensor {
     /// Where the chip starts to slow itself down.
     pub fn max_celsius(&self) -> f64 {
         match self.chip.as_ref().map(|chip| &chip.maker) {
-            Some(Maker::Intel { max_celsius: Some(max) }) => *max,
+            Some(Maker::Intel { max_celsius: Some(max), .. }) => *max,
             _ => ryzen::MAX_CELSIUS,
         }
     }
@@ -202,14 +232,27 @@ impl CpuSensor {
     /// Average since the previous call.
     pub fn watts(&mut self) -> Option<f64> {
         if let Some(windows) = &mut self.windows {
-            let watts = windows.watts()?;
-            self.cores_only = watts.cores_only;
-            return Some(watts.value);
+            let watts = windows.watts();
+            let graphics = watts.and_then(|watts| watts.graphics);
+            self.graphics_use_power |= graphics > Some(0.0);
+            self.graphics_watts = graphics.filter(|_| self.graphics_use_power);
+            self.cores_only = watts?.cores_only;
+            return Some(watts?.value);
         }
         let chip = self.chip.as_ref()?;
-        let now = (Instant::now(), chip.energy()?);
-        let before = self.energy.replace(now)?;
-        watts(before.1, now.1, chip.joules_per_step?, (now.0 - before.0).as_secs_f64())
+        self.meter.watts(chip.energy()?, chip.joules_per_step?)
+    }
+
+    /// The watts are an average since the previous call, or belong to the last ones of the CPU.
+    pub fn graphics(&mut self) -> BuiltInGraphics {
+        let Some(chip) = &mut self.chip else {
+            return BuiltInGraphics { celsius: None, watts: self.graphics_watts };
+        };
+        let energy = chip.graphics_energy().zip(chip.joules_per_step);
+        BuiltInGraphics {
+            celsius: chip.graphics_celsius(),
+            watts: energy.and_then(|(steps, joules)| self.graphics_meter.watts(steps, joules)),
+        }
     }
 
     /// Whether the watts leave out built-in graphics.
@@ -245,6 +288,24 @@ impl CpuSensor {
             fastest: requested.iter().copied().reduce(f64::max),
             effective: mean(&effective),
         }
+    }
+}
+
+/// Turns a counter of used energy into watts.
+#[derive(Default)]
+struct Meter(Option<(Instant, u32)>);
+
+impl Meter {
+    /// Nothing the first time and after a break, when the average says little about now.
+    fn watts(&mut self, steps: u32, joules_per_step: f64) -> Option<f64> {
+        const LONGEST_GAP: Duration = Duration::from_secs(5);
+        let now = Instant::now();
+        let (then, before) = self.0.replace((now, steps))?;
+        let gap = now - then;
+        if gap > LONGEST_GAP {
+            return None;
+        }
+        watts(before, steps, joules_per_step, gap.as_secs_f64())
     }
 }
 

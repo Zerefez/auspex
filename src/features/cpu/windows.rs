@@ -18,6 +18,9 @@ pub struct Watts {
     /// ARM chips have a meter for the CPU alone. Those of Intel and AMD are for the whole
     /// chip, with its built-in graphics.
     pub cores_only: bool,
+    /// The part of the built-in graphics, if that has a meter of its own. A chip without them
+    /// can have the meter too, which then never leaves zero.
+    pub graphics: Option<f64>,
 }
 
 impl WindowsCpu {
@@ -63,11 +66,14 @@ fn watts(meters: &Values) -> Option<Watts> {
         let milliwatts: f64 = meters.iter().filter(|(name, _)| wanted(&name.to_uppercase())).map(|(_, mw)| mw).sum();
         (milliwatts > 0.0).then_some(milliwatts / 1000.0)
     };
-    if let Some(value) = sum(&|name| name.starts_with("RAPL_PACKAGE") && name.ends_with("_PKG")) {
-        return Some(Watts { value, cores_only: false });
+    let is_part = |name: &str, part| name.starts_with("RAPL_PACKAGE") && name.ends_with(part);
+    if let Some(value) = sum(&|name| is_part(name, "_PKG")) {
+        let has_graphics = meters.iter().any(|(name, _)| is_part(&name.to_uppercase(), "_PP1"));
+        let graphics = has_graphics.then(|| sum(&|name| is_part(name, "_PP1")).unwrap_or(0.0));
+        return Some(Watts { value, cores_only: false, graphics });
     }
     let value = sum(&|name| name == "CPU").or_else(|| sum(&|name| name.starts_with("CPU_")))?;
-    Some(Watts { value, cores_only: true })
+    Some(Watts { value, cores_only: true, graphics: None })
 }
 
 #[cfg(test)]
@@ -98,17 +104,27 @@ mod tests {
     fn the_whole_chip_is_not_added_to_its_cores() {
         let meters =
             [("RAPL_Package0_Core0_CORE", 1430.0), ("RAPL_Package0_PKG", 38000.0), ("RAPL_Package0_DRAM", 3e3)];
-        assert_eq!(watts(&values(&meters)), Some(Watts { value: 38.0, cores_only: false }));
+        assert_eq!(watts(&values(&meters)), Some(Watts { value: 38.0, cores_only: false, graphics: None }));
         let two = [("rapl_package0_pkg", 38000.0), ("rapl_package1_pkg", 12000.0), ("_Total", 99000.0)];
-        assert_eq!(watts(&values(&two)), Some(Watts { value: 50.0, cores_only: false }));
+        assert_eq!(watts(&values(&two)), Some(Watts { value: 50.0, cores_only: false, graphics: None }));
+    }
+
+    #[test]
+    fn the_graphics_are_a_part_of_the_chip() {
+        let meters = [("rapl_package0_pkg", 9500.0), ("rapl_package0_pp0", 4000.0), ("rapl_package0_pp1", 176.0)];
+        let expected = Watts { value: 9.5, cores_only: false, graphics: Some(0.176) };
+        assert_eq!(watts(&values(&meters)), Some(expected));
+        let resting = [("rapl_package0_pkg", 9500.0), ("rapl_package0_pp1", 0.0)];
+        assert_eq!(watts(&values(&resting)).unwrap().graphics, Some(0.0));
+        assert_eq!(watts(&values(&meters[..2])).unwrap().graphics, None);
     }
 
     #[test]
     fn an_arm_chip_has_a_meter_for_the_cpu_or_for_each_part() {
         let parts = [("CPU_CLUSTER_0", 1500.0), ("CPU_CLUSTER_1", 2500.0), ("GPU", 900.0), ("SYS", 9000.0)];
-        assert_eq!(watts(&values(&parts)), Some(Watts { value: 4.0, cores_only: true }));
+        assert_eq!(watts(&values(&parts)), Some(Watts { value: 4.0, cores_only: true, graphics: None }));
         let whole = [("CPU", 5000.0), ("CPU_CLUSTER_0", 1500.0)];
-        assert_eq!(watts(&values(&whole)), Some(Watts { value: 5.0, cores_only: true }));
+        assert_eq!(watts(&values(&whole)), Some(Watts { value: 5.0, cores_only: true, graphics: None }));
     }
 
     #[test]

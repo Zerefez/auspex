@@ -16,7 +16,15 @@ pub fn text(key: &str, name: &str) -> Option<String> {
 }
 
 pub fn board_name() -> String {
-    text(r"HARDWARE\DESCRIPTION\System\BIOS", "BaseBoardProduct").unwrap_or_default()
+    of_firmware("BaseBoardProduct")
+}
+
+pub fn pc_maker() -> String {
+    of_firmware("SystemManufacturer")
+}
+
+fn of_firmware(name: &str) -> String {
+    text(r"HARDWARE\DESCRIPTION\System\BIOS", name).unwrap_or_default()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -9,8 +9,9 @@ use crate::features::{Cell, Section};
 const HEIGHT: f32 = 110.0;
 const COLUMN_GAP: f32 = 16.0;
 
-/// Full speed, for the length of the bars.
+/// Full speed if it is not known, for the length of the bars.
 const FAN_MAX_RPM: f64 = 2500.0;
+const LAPTOP_FAN_MAX_RPM: f64 = 6000.0;
 /// As the board reports it, like other tools. Some pumps send three pulses where a
 /// fan sends one, so this can be three times the real speed.
 const PUMP_MAX_RPM: f64 = 9600.0;
@@ -21,8 +22,34 @@ pub struct Fans<'a> {
 }
 
 impl Fans<'_> {
+    fn of_gpu(&self) -> Option<f64> {
+        self.gpu.fan_rpm.or(self.board.gpu)
+    }
+
+    fn part_of_full(&self, speed: Option<f64>) -> f32 {
+        let usual = if self.board.in_laptop { LAPTOP_FAN_MAX_RPM } else { FAN_MAX_RPM };
+        fraction(speed, self.board.most_rpm.unwrap_or(usual))
+    }
+
+    /// A laptop has one fan for each and no pump, but some have a third fan.
+    fn columns(&self) -> Vec<(&'static str, Option<f64>, f32)> {
+        let fill_of_gpu = match self.gpu.fan_percent {
+            Some(percent) => fraction(Some(percent), 100.0),
+            None => self.part_of_full(self.of_gpu()),
+        };
+        let BoardFans { cpu, middle, pump, in_laptop, .. } = *self.board;
+        let [of_cpu, of_gpu] = if in_laptop { ["CPU fan", "GPU fan"] } else { ["CPU fans", "GPU fans"] };
+        let mut columns = vec![(of_cpu, cpu, self.part_of_full(cpu)), (of_gpu, self.of_gpu(), fill_of_gpu)];
+        if !in_laptop {
+            columns.push(("Pump", pump, fraction(pump, PUMP_MAX_RPM)));
+        } else if middle.is_some() {
+            columns.push(("Middle fan", middle, self.part_of_full(middle)));
+        }
+        columns
+    }
+
     fn fastest(&self) -> Option<f64> {
-        [self.board.cpu, self.gpu.fan_rpm].into_iter().flatten().reduce(f64::max)
+        [self.board.cpu, self.of_gpu(), self.board.middle].into_iter().flatten().reduce(f64::max)
     }
 }
 
@@ -32,7 +59,7 @@ impl Section for Fans<'_> {
             label: "Fans, rpm",
             value: rpm(self.fastest()),
             unit: "",
-            fill: fraction(self.fastest(), FAN_MAX_RPM),
+            fill: self.part_of_full(self.fastest()),
             tone: Tone::Cool,
         }
     }
@@ -44,12 +71,9 @@ impl Section for Fans<'_> {
     fn draw(&self, c: &mut Canvas, y: f32) {
         let p = background(c, y, size::PANEL_WIDTH, HEIGHT, Tone::Cool);
         heading(c, y + 30.0, "Fans", "rpm", &p);
-        let columns = [
-            ("CPU fans", self.board.cpu, fraction(self.board.cpu, FAN_MAX_RPM)),
-            ("GPU fans", self.gpu.fan_rpm, fraction(self.gpu.fan_percent, 100.0)),
-            ("Pump", self.board.pump, fraction(self.board.pump, PUMP_MAX_RPM)),
-        ];
-        let width = (size::CONTENT - 2.0 * COLUMN_GAP) / 3.0;
+        let columns = self.columns();
+        let gaps = (columns.len() - 1) as f32 * COLUMN_GAP;
+        let width = (size::CONTENT - gaps) / columns.len() as f32;
         for (i, (name, speed, fill)) in columns.into_iter().enumerate() {
             let x = size::MARGIN + i as f32 * (width + COLUMN_GAP);
             let turning = speed.is_some_and(|s| s > 0.0);
@@ -58,5 +82,22 @@ impl Section for Fans<'_> {
             c.text(x, y + 80.0, name, text::CAPTION, p.muted);
             meter(c, x, y + 91.0, width, fill, p.track, p.mark);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_laptop_has_no_pump() {
+        let names = |board: BoardFans| {
+            let gpu = GpuReading::default();
+            Fans { board: &board, gpu: &gpu }.columns().iter().map(|(name, ..)| *name).collect::<Vec<_>>()
+        };
+        let laptop = BoardFans { in_laptop: true, ..Default::default() };
+        assert_eq!(names(BoardFans::default()), ["CPU fans", "GPU fans", "Pump"]);
+        assert_eq!(names(laptop.clone()), ["CPU fan", "GPU fan"]);
+        assert_eq!(names(BoardFans { middle: Some(0.0), ..laptop }), ["CPU fan", "GPU fan", "Middle fan"]);
     }
 }

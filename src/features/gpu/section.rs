@@ -1,14 +1,44 @@
 use super::GpuReading;
-use crate::design_system::components::{background, Gauge, Stat};
-use crate::design_system::tokens::{size, text};
+use crate::design_system::components::{Gauge, Stat};
 use crate::design_system::Canvas;
 use crate::features::cell::alert_for;
 use crate::features::format::{clock, number};
 use crate::features::{Cell, Section};
 
+impl GpuReading {
+    /// Built-in graphics often needs less than a watt.
+    pub fn watts_text(&self) -> String {
+        number(self.watts, if self.built_in { 1 } else { 0 }, " W")
+    }
+
+    fn gauge(&self, title: &'static str) -> Gauge<'_> {
+        Gauge {
+            title,
+            model: &self.name,
+            temperature: number(self.celsius, 1, "°"),
+            stats: [
+                Stat { name: "Load", value: number(self.load, 0, "%") },
+                Stat { name: "Power", value: self.watts_text() },
+                clock(self.megahertz),
+            ],
+            history: &self.history,
+            tone: self.tone,
+        }
+    }
+
+    /// A card that sleeps has no temperature, but its load still says something.
+    fn tile(&self, label: &'static str) -> Cell {
+        let cell = Cell::chip(label, self.celsius, self.load, self.tone);
+        match (self.celsius, self.load) {
+            (None, Some(load)) => Cell { value: number(Some(load), 0, ""), unit: "%", ..cell },
+            _ => cell,
+        }
+    }
+}
+
 impl Section for GpuReading {
     fn cell(&self) -> Cell {
-        Cell::chip("GPU", self.celsius, self.load, self.tone)
+        self.tile("GPU")
     }
 
     fn height(&self) -> f32 {
@@ -16,19 +46,7 @@ impl Section for GpuReading {
     }
 
     fn draw(&self, c: &mut Canvas, y: f32) {
-        let gauge = Gauge {
-            title: "GPU",
-            model: &self.name,
-            temperature: number(self.celsius, 1, "°"),
-            stats: [
-                Stat { name: "Load", value: number(self.load, 0, "%") },
-                Stat { name: "Power", value: number(self.watts, 0, " W") },
-                clock(self.megahertz),
-            ],
-            history: &self.history,
-            tone: self.tone,
-        };
-        gauge.draw(c, y);
+        self.gauge("GPU").draw(c, y);
     }
 
     fn alert(&self) -> Option<&'static str> {
@@ -36,38 +54,45 @@ impl Section for GpuReading {
     }
 }
 
-const ROW_HEIGHT: f32 = 52.0;
-
-/// Built-in graphics besides the main card, in a single row to keep the panel small. Its
-/// power is already in that of the CPU.
+/// Built-in graphics besides the main card. Its power is already in that of the CPU.
 pub struct BuiltInGpu<'a>(pub &'a GpuReading);
 
 impl Section for BuiltInGpu<'_> {
     fn cell(&self) -> Cell {
-        Cell::chip("iGPU", self.0.celsius, self.0.load, self.0.tone)
+        self.0.tile("iGPU")
     }
 
     fn height(&self) -> f32 {
-        ROW_HEIGHT
+        Gauge::HEIGHT
     }
 
     fn draw(&self, c: &mut Canvas, y: f32) {
-        const COLUMN: f32 = 58.0;
-        let p = background(c, y, size::PANEL_WIDTH, ROW_HEIGHT, self.0.tone);
-        let baseline = y + 31.5;
-        c.text(size::MARGIN, baseline, "iGPU", text::TITLE, p.ink);
-        let values = [
-            (number(self.0.watts, 0, " W"), p.ink),
-            (number(self.0.load, 0, "%"), p.ink),
-            (number(self.0.celsius, 1, "°"), p.number),
-        ];
-        for (i, (value, ink)) in values.iter().enumerate() {
-            let right = size::PANEL_WIDTH - size::MARGIN - i as f32 * COLUMN;
-            c.text_right(right, baseline, value, text::VALUE_SMALL, *ink);
-        }
+        self.0.gauge("iGPU").draw(c, y);
     }
 
     fn alert(&self) -> Option<&'static str> {
         alert_for(self.0.tone, "iGPU running warm", "iGPU too hot")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::format::MISSING;
+
+    #[test]
+    fn a_tile_without_a_temperature_has_the_load() {
+        let asleep = GpuReading { load: Some(0.0), ..Default::default() };
+        assert_eq!((asleep.cell().value.as_str(), asleep.cell().unit), ("0", "%"));
+        let awake = GpuReading { celsius: Some(63.0), ..asleep };
+        assert_eq!((awake.cell().value.as_str(), awake.cell().unit), ("63°", ""));
+        assert_eq!(GpuReading::default().cell().value, MISSING);
+    }
+
+    #[test]
+    fn the_little_power_of_built_in_graphics_is_not_rounded_away() {
+        let built_in = GpuReading { built_in: true, watts: Some(0.176), ..Default::default() };
+        assert_eq!(built_in.watts_text(), "0.2 W");
+        assert_eq!(GpuReading { built_in: false, watts: Some(83.6), ..built_in }.watts_text(), "84 W");
     }
 }

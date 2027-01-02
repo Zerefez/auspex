@@ -3,6 +3,7 @@
 
 use super::{Kind, Maker, GIB};
 use crate::features::format::product;
+use crate::platform::Device;
 use std::mem::zeroed;
 use std::time::Instant;
 use windows_sys::Wdk::Graphics::Direct3D::*;
@@ -12,11 +13,18 @@ use windows_sys::Win32::Foundation::LUID;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Slot(pub u32, pub u32, pub u32);
 
+impl Slot {
+    /// As NVIDIA's tools want it, such as "0000:01:00.0".
+    pub fn address(self) -> String {
+        let Slot(bus, device, function) = self;
+        format!("0000:{bus:02x}:{device:02x}.{function}")
+    }
+}
+
 /// What every maker's driver tells Windows, and quickly.
 #[derive(Default)]
 pub struct Vitals {
     pub celsius: Option<f64>,
-    pub memory_gib: Option<f64>,
     pub fan_rpm: Option<f64>,
     /// Power as a part of the card's limit, from 0 to 1.
     pub power_share: Option<f64>,
@@ -32,8 +40,11 @@ pub struct Card {
     /// Its own memory, in bytes.
     pub memory: u64,
     pub max_fan_rpm: Option<f64>,
+    pub can_sleep: bool,
+    device: Option<Device>,
     /// The parts that draw and compute. Asking about the others is slow.
     engines: Vec<u32>,
+    all_engines: u32,
     memory_segments: Vec<u32>,
     before: Option<(Instant, Vec<i64>)>,
 }
@@ -61,6 +72,7 @@ impl Card {
     fn open(adapter: Adapter) -> Option<Self> {
         const RENDERS: u32 = 1;
         const SOFTWARE: u32 = 1 << 2;
+        const HYBRID_SEPARATE: u32 = 1 << 4;
         const HYBRID_BUILT_IN: u32 = 1 << 5;
         const VIRTUAL_DISPLAY: u32 = 1 << 6;
         let kind: D3DKMT_ADAPTERTYPE = adapter.info(KMTQAITYPE_ADAPTERTYPE)?;
@@ -78,27 +90,36 @@ impl Card {
         let memory = sizes.DedicatedVideoMemorySize;
         // Older drivers do not have these.
         let limits = adapter.info::<D3DKMT_ADAPTER_PERFDATACAPS>(KMTQAITYPE_ADAPTERPERFDATA_CAPS);
+        let built_in =
+            kind & HYBRID_BUILT_IN != 0 || (maker == Maker::Intel && place.BusNumber == 0) || memory < 1 << 30;
         Some(Card {
             name: product(&until_zero(&text.AdapterString)),
             maker,
             slot: Slot(place.BusNumber, place.DeviceNumber, place.FunctionNumber),
-            built_in: kind & HYBRID_BUILT_IN != 0
-                || (maker == Maker::Intel && place.BusNumber == 0)
-                || memory < 1 << 30,
+            built_in,
             memory,
             max_fan_rpm: limits.map(|limits| f64::from(limits.MaxFanRPM)).filter(|rpm| *rpm > 0.0),
+            can_sleep: !built_in && kind & HYBRID_SEPARATE != 0,
+            device: adapter.registry_path().and_then(|path| Device::from_registry_path(&path)),
             engines: (0..counts.NodeCount).filter(|node| adapter.counts_as_load(*node)).collect(),
+            all_engines: counts.NodeCount,
             memory_segments: (0..counts.NbSegments).filter(|segment| adapter.is_own_memory(*segment)).collect(),
             before: None,
             adapter,
         })
     }
 
+    /// Windows counts this itself, so a sleeping card is not asked.
     /// `None` means that the card is gone, for example after a driver update.
-    pub fn read(&self) -> Option<Vitals> {
+    pub fn memory_gib(&self) -> Option<f64> {
         let resident = self.memory_segments.iter().map(|s| Some(self.adapter.segment(*s)?.BytesResident));
         let resident: u64 = resident.sum::<Option<_>>()?;
-        let mut vitals = Vitals { memory_gib: Some(resident as f64 / GIB), ..Default::default() };
+        Some(resident as f64 / GIB)
+    }
+
+    /// Windows passes this question on to the card's driver.
+    pub fn vitals(&self) -> Vitals {
+        let mut vitals = Vitals::default();
         // Older drivers do not have these either.
         if let Some(now) = self.adapter.info::<D3DKMT_ADAPTER_PERFDATA>(KMTQAITYPE_ADAPTERPERFDATA) {
             let tenths = |value: u32| (value > 0).then(|| f64::from(value) / 10.0);
@@ -108,12 +129,19 @@ impl Card {
             let fan_rpm = Some(f64::from(now.FanRPM));
             vitals.fan_rpm = fan_rpm.filter(|rpm| *rpm > 0.0 || self.max_fan_rpm.is_some());
         }
-        Some(vitals)
+        vitals
     }
 
-    /// All parts that draw and compute share one clock.
+    pub fn is_asleep(&self) -> bool {
+        !self.built_in && self.device.as_ref().is_some_and(Device::is_asleep)
+    }
+
+    /// All parts that draw and compute share one clock. In built-in graphics the others share it
+    /// too, and idle Intel graphics only tells it for some of them.
     pub fn megahertz(&self) -> Option<f64> {
-        let hertz = self.adapter.frequency(*self.engines.first()?)?;
+        let others = if self.built_in { 0..self.all_engines } else { 0..0 };
+        let engines = self.engines.first().copied().into_iter().chain(others);
+        let hertz = engines.into_iter().find_map(|engine| self.adapter.frequency(engine))?;
         Some(hertz as f64 / 1e6)
     }
 
@@ -176,6 +204,18 @@ impl Adapter {
             PrivateDriverDataSize: size_of::<T>() as u32,
         };
         unsafe { D3DKMTQueryAdapterInfo(&mut request) == 0 }
+    }
+
+    fn registry_path(&self) -> Option<String> {
+        const MOST: usize = 512;
+        let (mut text, mut length) = ([0u16; MOST], MOST as u32);
+        let mut request = D3DKMT_QUERY_PHYSICAL_ADAPTER_PNP_KEY {
+            PhysicalAdapterIndex: 0,
+            PnPKeyType: D3DKMT_PNP_KEY_HARDWARE,
+            pDest: text.as_mut_ptr(),
+            pCchDest: &mut length,
+        };
+        self.ask(KMTQAITYPE_PHYSICALADAPTERPNPKEY, &mut request).then(|| until_zero(&text))
     }
 
     fn statistics(&self, kind: D3DKMT_QUERYSTATISTICS_TYPE, index: u32) -> Option<D3DKMT_QUERYSTATISTICS> {
