@@ -34,7 +34,7 @@ git push origin v0.1.0
 
 **Scoop, winget and Chocolatey:** `packaging/` has the files that describe Zervitor to them. `packaging/make.sh` fills in the version and checksums, and each release sends them on:
 
-- **Scoop:** the release has `zervitor.json`. The same file is committed to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release.
+- **Scoop:** the release has `zervitor.json`. The same file is committed to `bucket/`, which makes this repository a Scoop bucket, so run `git pull` after a release. The secret `SCOOP_DEPLOY_KEY` in the environment `scoop` is a deploy key that may push to `main` without an approval. Only version tags can use it.
 - **Chocolatey:** the package is built and sent in. The secret `CHOCOLATEY_API_KEY` is the API key from the account at [community.chocolatey.org](https://community.chocolatey.org/account).
 - **winget:** `packaging/send-winget.sh` opens a pull request at [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). The secret `WINGET_TOKEN` is a [classic token](https://github.com/settings/tokens) with `public_repo`, from the account that has a fork of that repository.
 

@@ -66,12 +66,14 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: write
+    # Holds the key below, and gives it only to version tags.
+    environment: scoop
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
+          # Changes to main need an approval. Only this key may push without one.
+          ssh-key: ${{ secrets.SCOOP_DEPLOY_KEY }}
       - name: Commit the new version
         env:
           GH_TOKEN: ${{ github.token }}
