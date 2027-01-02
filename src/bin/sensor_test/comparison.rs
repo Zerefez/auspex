@@ -37,6 +37,8 @@ pub fn rows() -> Vec<Row> {
         row("CPU clock, average", "MHz", |r| r.clocks.average, CoreClocks(mean), 150.0),
         row("CPU clock, fastest", "MHz", |r| r.clocks.fastest, CoreClocks(largest), 100.0),
         row("CPU clock, effective", "MHz", |r| r.clocks.effective, One("CPU", "Average Effective Clock", 1.0), 100.0),
+        row("iGPU temperature", "°C", |r| r.built_in_graphics.celsius, One("iGPU", "GPU Core Temperature", 1.0), 1.5),
+        row("iGPU power", "W", |r| r.built_in_graphics.watts, One("CPU", "GT Cores Power", 1.0), 0.5),
         row("RAM used", "GB", |r| r.memory_gib, One("", "Physical Memory Used", MIB), 0.2),
         row("GPU temperature", "°C", |r| r.gpu.celsius, One("NVIDIA", "GPU Temperature", 1.0), 1.5),
         row("GPU power", "W", |r| r.gpu.watts, One("NVIDIA", "GPU Power", 1.0), 5.0),
@@ -45,7 +47,7 @@ pub fn rows() -> Vec<Row> {
         row("VRAM used", "GB", |r| r.gpu.memory_gib, One("NVIDIA", "GPU D3D Memory Dedicated", MIB), 0.2),
         row("CPU fan", "rpm", |r| r.cpu_fan, One("Nuvoton", "CPU", 1.0), 30.0),
         row("Pump", "rpm", |r| r.pump, One("Nuvoton", "AIO Pump", 1.0), 180.0),
-        row("GPU fan", "rpm", |r| r.gpu.fan_rpm, One("NVIDIA", "GPU Fan1", 1.0), 30.0),
+        row("GPU fan", "rpm", |r| r.gpu_fan, One("NVIDIA", "GPU Fan1", 1.0), 30.0),
     ]
 }
 

@@ -5,7 +5,6 @@ mod card;
 mod monitor;
 #[cfg(windows)]
 mod nvidia;
-#[cfg(target_os = "linux")]
 mod nvml;
 mod section;
 #[cfg_attr(target_os = "linux", path = "sensor_linux.rs")]

@@ -1,5 +1,5 @@
-use zervitor::features::cpu::{Clocks, CpuSensor};
-use zervitor::features::fans::{FanChip, FanMonitor};
+use zervitor::features::cpu::{BuiltInGraphics, Clocks, CpuSensor};
+use zervitor::features::fans::{FanChip, FanMonitor, LaptopFans};
 use zervitor::features::format::number;
 use zervitor::features::gpu::{Ask, GpuReading, GpuSensor, Kind};
 use zervitor::features::memory::read_memory;
@@ -18,9 +18,11 @@ pub struct Readings {
     pub cpu_watts: Option<f64>,
     pub cpu_load: Option<f64>,
     pub clocks: Clocks,
+    pub built_in_graphics: BuiltInGraphics,
     pub memory_gib: Option<f64>,
     pub gpu: GpuReading,
     pub cpu_fan: Option<f64>,
+    pub gpu_fan: Option<f64>,
     pub pump: Option<f64>,
 }
 
@@ -31,15 +33,18 @@ impl Sensors {
 
     pub fn read(&mut self) -> Readings {
         let fans = self.fans.read();
+        let gpu = self.gpu.as_mut().and_then(|gpu| gpu.read(Ask::Yes, true)).unwrap_or_default();
         Readings {
             cpu_celsius: self.cpu.celsius(),
             chiplet_celsius: self.cpu.chiplet_celsius(),
             cpu_watts: self.cpu.watts(),
+            built_in_graphics: self.cpu.graphics(),
             cpu_load: self.cpu.load(),
             clocks: self.cpu.clocks(),
             memory_gib: read_memory().used,
-            gpu: self.gpu.as_mut().and_then(|gpu| gpu.read(Ask::Yes, true)).unwrap_or_default(),
             cpu_fan: fans.cpu,
+            gpu_fan: gpu.fan_rpm.or(fans.gpu),
+            gpu,
             pump: fans.pump,
         }
     }
@@ -47,11 +52,25 @@ impl Sensors {
     pub fn describe(&self) -> String {
         let chip = FanChip::open().map_or_else(|why| why, |chip| chip.name().to_string());
         format!(
-            "Motherboard  {}\nCPU sensors  {}\nFan chip     {chip}\n{}",
+            "Motherboard  {}\nCPU sensors  {}\nFan chip     {chip}\n{}{}",
             registry::board_name(),
             self.cpu.problem().unwrap_or("working"),
+            describe_laptop_fans(),
             describe_cards(),
         )
+    }
+}
+
+fn describe_laptop_fans() -> String {
+    match LaptopFans::open() {
+        Ok(laptop) => {
+            let fans = laptop.read();
+            let speeds = [fans.cpu, fans.gpu, fans.middle, fans.most_rpm];
+            let [cpu, gpu, middle, most] = speeds.map(|speed| number(speed, 0, " rpm"));
+            let details = laptop.details();
+            format!("Laptop fans  CPU {cpu}, GPU {gpu}, middle {middle}, at most {most} ({details})\n")
+        }
+        Err(problem) => format!("Laptop fans  {problem}\n"),
     }
 }
 

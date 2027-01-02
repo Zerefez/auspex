@@ -1,5 +1,5 @@
 use super::placement::{Area, Placement, Spot};
-use super::surface::Surface;
+use super::surface::{Curves, Surface};
 use crate::platform::screen::Screen;
 use crate::platform::{Host, Part};
 use std::time::{Duration, Instant};
@@ -12,14 +12,14 @@ pub struct Stage {
     host: Host,
     screen: Screen,
     surface: Option<Surface>,
-    /// Rows at the top and bottom of the picture with the curves into the screen edge.
-    flare: i32,
+    /// Those of the current picture, which need care while it slides.
+    curves: Curves,
     visible: bool,
 }
 
 impl Stage {
     pub fn new(host: Host) -> Self {
-        Stage { screen: host.screen(), host, surface: None, flare: 0, visible: false }
+        Stage { screen: host.screen(), host, surface: None, curves: Curves::default(), visible: false }
     }
 
     pub fn scale(&self) -> f32 {
@@ -61,8 +61,8 @@ impl Stage {
     }
 
     /// Prepares a picture without showing it. Returns whether it differs from the last.
-    pub fn load(&mut self, picture: &Pixmap, flare: i32, solid_to_mouse: bool) -> bool {
-        self.flare = flare;
+    pub fn load(&mut self, picture: &Pixmap, curves: Curves, solid_to_mouse: bool) -> bool {
+        self.curves = curves;
         let size = (picture.width() as i32, picture.height() as i32);
         let is_new_size = self.surface.as_ref().is_none_or(|s| s.size() != size);
         if is_new_size {
@@ -98,7 +98,7 @@ impl Stage {
             let done = 1.0 - left.max(0.0).powi(3);
             let visible = (from + ((to - from) as f32 * done).round() as i32).min(width);
             if let (Some(frame), Some(whole)) = (&mut frame, &self.surface) {
-                frame.fill_with_slide(whole, spot.side, self.flare, visible);
+                frame.fill_with_slide(whole, spot.side, self.curves, visible);
                 let place = self.area().place(spot, (width, height), visible);
                 self.put(frame, spot, Placement { picture_x: 0, ..place }, visible);
             }

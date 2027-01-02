@@ -50,6 +50,8 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
             celsius: Some(cpu.0 - 8.0),
             load: Some(30.0 * busy),
             watts: Some(3.0 + 20.0 * busy),
+            megahertz: Some(600.0 + 1600.0 * busy),
+            history: history(cpu.0 - 8.0),
             tone: gpu.1,
             ..Default::default()
         },
@@ -59,7 +61,7 @@ fn sample(busy: f64, cpu: (f64, Tone), gpu: (f64, Tone), memory: Tone) -> Snapsh
             installed: Some(32.0),
             tone: memory,
         },
-        fans: BoardFans { cpu: Some(604.0 + 1500.0 * busy), pump: Some(8727.0) },
+        fans: BoardFans { cpu: Some(604.0 + 1500.0 * busy), pump: Some(8727.0), ..Default::default() },
         problem: None,
         needs_power_permission: false,
     }
@@ -125,6 +127,14 @@ fn main() {
             megahertz: Some(4988.0),
             ..Default::default()
         },
+        // The load and clock of Intel's come without PawnIO, but the temperature doesn't.
+        built_in_gpu: GpuReading {
+            name: "UHD Graphics 770".into(),
+            built_in: true,
+            load: Some(4.0),
+            megahertz: Some(300.0),
+            ..Default::default()
+        },
         fans: BoardFans::default(),
         problem: Some(Problem::NoDriver),
         ..sample(0.0, (57.6, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)
@@ -151,6 +161,31 @@ fn main() {
         needs_power_permission: true,
         ..sample(0.0, (57.6, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)
     };
+    let laptop = sample(0.0, (57.6, Tone::Cool), (51.0, Tone::Cool), Tone::Cool);
+    let laptop = Snapshot {
+        cpu: CpuReading { name: "Core i7-12700H".into(), watts: Some(14.2), ..laptop.cpu },
+        gpu: GpuReading {
+            name: "GeForce RTX 3070 Laptop".into(),
+            load: Some(0.0),
+            watts: Some(0.0),
+            max_watts: Some(140.0),
+            memory_gib: Some(0.0),
+            memory_total_gib: Some(8.0),
+            ..Default::default()
+        },
+        built_in_gpu: GpuReading {
+            name: "Iris Xe Graphics".into(),
+            built_in: true,
+            celsius: Some(55.0),
+            load: Some(8.0),
+            watts: Some(0.2),
+            megahertz: Some(1400.0),
+            history: history(55.0),
+            ..Default::default()
+        },
+        fans: BoardFans { cpu: Some(2100.0), gpu: Some(1900.0), in_laptop: true, ..Default::default() },
+        ..laptop
+    };
     let states = [
         ("cool", sample(0.0, (57.6, Tone::Cool), (51.0, Tone::Cool), Tone::Cool)),
         ("warm", sample(0.6, (81.1, Tone::Warm), (73.0, Tone::Cool), Tone::Cool)),
@@ -160,6 +195,7 @@ fn main() {
         ("nofandriver", no_fan_driver),
         ("arm", arm),
         ("linux", linux),
+        ("laptop", laptop),
     ];
     let few = Shown::default().toggled(Reading::Gpu).toggled(Reading::Fans);
     let one = [Reading::Cpu, Reading::Gpu, Reading::Fans, Reading::Memory].into_iter();

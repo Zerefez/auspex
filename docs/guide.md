@@ -10,8 +10,8 @@ Everything Zervitor does, in detail. The short version is in the [readme](../REA
 | CPU temperature | AMD Ryzen and Intel Core, with PawnIO on 64-bit Windows |
 | CPU clock | AMD Ryzen and Intel Core with PawnIO. Without it, the clock that Windows reports |
 | CPU power | AMD Ryzen and Intel Core with PawnIO. Without it, PCs where Windows has an energy meter |
-| GPU | NVIDIA, AMD and Intel. With several, the separate one with the most memory. Its own memory (VRAM) is shown beside the RAM. Built-in graphics besides it (iGPU) can be turned on in Settings; its power is part of the CPU's. Intel gives no power, and built-in Intel graphics often no temperature |
-| CPU fan and pump | Many Nuvoton and ITE sensor chips, with PawnIO on 64-bit Windows. The pump only on boards listed in `features/fans/board.rs` |
+| GPU | NVIDIA, AMD and Intel. With several, the separate one with the most memory. Its own memory (VRAM) is shown beside the RAM. Built-in graphics besides it (iGPU) can be turned on in Settings, and is shown with its name; its power is already part of the CPU's. Intel's driver gives no power, and for built-in graphics often no temperature. For those, the power comes from the CPU, with PawnIO or an energy meter of Windows, and the temperature with PawnIO from the 7th generation of Intel Core on, where Intel documents it. A laptop's separate card shows 0 W and no temperature once it has slept for 5 seconds, and until it has been awake for as long. In that time, its driver is not asked anything. While it is awake with nothing to do, its driver is asked only every 15 seconds, so it can fall asleep. If Windows does not know its power, NVIDIA's own library is loaded while the card is awake, which takes about 20 MB |
+| CPU fan and pump | Many Nuvoton and ITE sensor chips, with PawnIO on 64-bit Windows. The pump only on boards listed in `features/fans/board.rs`. On gaming laptops of ASUS and Lenovo, such as ROG and Legion, the fans come from the firmware, without PawnIO. Other laptops have no fan readings |
 | Whole system power | An estimate for desktop PCs: CPU and GPU, plus typical values for the other parts and the losses, without the screen. Not on ARM. The values are in `features/power/mod.rs` |
 
 HWiNFO and Fan Control are not needed.
@@ -32,7 +32,7 @@ PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Zervitor
 
 The last reading can't be turned off. A reading that is off still warns in the panel's title when it runs hot, except the iGPU, which is not read while it is off.
 
-Colour shows status: teal is normal, orange is warm, and a filled red block is too hot. The CPU turns orange at 76 °C and red at 89 °C, the GPU at 76 and 85 °C (built-in graphics at 76 and 89 °C), and RAM at 80 and 92 %.
+Colour shows status: teal is normal, orange is warm, and a filled red block is too hot. The CPU and its built-in graphics turn orange 19 °C and red 6 °C below where the chip slows itself down: at 76 and 89 °C on most Ryzen, and at 81 and 94 °C on an Intel chip that allows 100 °C. A separate GPU does at 76 and 85 °C, and RAM at 80 and 92 %.
 
 The widget disappears while a full-screen app is in front, so it can't slow a game down. Turn on **Show over full-screen apps** in Settings or the menu to change that.
 
@@ -79,7 +79,7 @@ It does the same as on Windows. This is different:
 |---|---|
 | CPU temperature | The drivers `k10temp`, `zenpower`, `coretemp` or `cpu_thermal` |
 | CPU power | The energy counters under `/sys/class/powercap`, once you allow it |
-| GPU | NVIDIA through its own driver, AMD and Intel through the kernel. Intel gives no load. A laptop's separate card is not woken up, and is read only every 15 seconds while it has nothing to do, so it can fall asleep |
+| GPU | NVIDIA through its own driver, AMD and Intel through the kernel. Intel gives no load. A laptop's separate card is not woken up, and is read only every 15 seconds while it has nothing to do, so it can fall asleep. Asleep, it shows 0 W |
 | CPU fan and pump | Fans that the kernel has a name for. Otherwise Nuvoton and ITE chips, as on Windows. Many boards first need the module `nct6775` or `it87` |
 
 **CPU power:** Linux keeps it to administrators, since a harmful program could [use it to guess at passwords and keys](https://platypusattack.com). Zervitor doesn't ask for it at the start. Click **Allow** at the top of the panel if you want to see it, and Linux asks for your password once, for the program `/bin/sh`. That adds one rule, `/etc/udev/rules.d/70-zervitor.rules`, which lasts through restarts and updates. Every program that you start can then read the CPU power, but not those of other users. If you click **No**, the question goes away. To be asked again, turn **Power** off and on in Settings.

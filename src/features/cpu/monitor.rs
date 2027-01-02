@@ -1,13 +1,9 @@
-use super::{sensor, CpuReading, CpuSensor};
+use super::{sensor, BuiltInGraphics, CpuReading, CpuSensor};
 use crate::design_system::Tone;
 use crate::features::format::product;
 use crate::features::history::History;
 use crate::features::limits::Limits;
 use std::time::Instant;
-
-/// Below where the chip starts to slow itself down.
-const WARM_BELOW: f64 = 19.0;
-const HOT_BELOW: f64 = 6.0;
 
 pub struct CpuMonitor {
     sensor: CpuSensor,
@@ -20,8 +16,7 @@ pub struct CpuMonitor {
 impl CpuMonitor {
     pub fn open() -> Self {
         let sensor = CpuSensor::open();
-        let max = sensor.max_celsius();
-        let limits = Limits { warm: max - WARM_BELOW, hot: max - HOT_BELOW };
+        let limits = Limits::of_chip(sensor.max_celsius());
         CpuMonitor { sensor, name: product(&sensor::name()), limits, history: History::default(), tone: Tone::Cool }
     }
 
@@ -43,5 +38,11 @@ impl CpuMonitor {
             history: self.history.record(Instant::now(), celsius),
             tone: self.tone,
         }
+    }
+
+    /// With the limits, since they are on the same chip. Only for a PC that shows them, and
+    /// after `read`.
+    pub fn graphics(&mut self) -> (BuiltInGraphics, Limits) {
+        (self.sensor.graphics(), self.limits)
     }
 }

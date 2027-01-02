@@ -8,6 +8,7 @@ use super::sampler::{Sampler, Wanted};
 use super::settings::Settings;
 use super::stage::Stage;
 use super::state::{Action, State, AWAY, FOLLOW};
+use super::surface::Curves;
 use crate::design_system::tokens::size;
 #[cfg(target_os = "linux")]
 use crate::design_system::Theme;
@@ -190,8 +191,8 @@ impl Controller {
         let style = self.style(&snapshot);
         let picture = widget::render(self.state.view, &snapshot, &self.programs.list(), style);
         let hidden = self.state.view == View::Hidden;
-        let flare = if hidden { 0.0 } else { size::FLARE * style.scale };
-        self.stage.load(&picture, flare.round() as i32, hidden)
+        let curves = if hidden { Curves::default() } else { Curves::of_panel(style.scale) };
+        self.stage.load(&picture, curves, hidden)
     }
 
     /// Touches the screen only if the picture changed.

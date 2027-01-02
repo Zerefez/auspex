@@ -1,13 +1,12 @@
 use super::card::Card;
 use super::{Ask, GpuReading, GpuSensor, Kind};
 use crate::design_system::Tone;
+use crate::features::cpu::BuiltInGraphics;
 use crate::features::history::History;
 use crate::features::limits::Limits;
 use std::time::{Duration, Instant};
 
 const LIMITS: Limits = Limits { warm: 76.0, hot: 85.0 };
-/// It shares the CPU's heat, and so its higher limit.
-const BUILT_IN_LIMITS: Limits = Limits { warm: 76.0, hot: 89.0 };
 
 /// A driver update or sleep can drop the connection, so it is opened again.
 const RETRY: Duration = Duration::from_secs(20);
@@ -36,7 +35,13 @@ impl GpuMonitor {
         }
     }
 
-    pub fn read(&mut self, load: Ask, with_clock: bool) -> GpuReading {
+    /// `of_cpu` is only asked if the card is built into the CPU.
+    pub fn read(
+        &mut self,
+        load: Ask,
+        with_clock: bool,
+        of_cpu: impl FnOnce() -> (BuiltInGraphics, Limits),
+    ) -> GpuReading {
         let reading = self.sensor.as_mut().and_then(|sensor| sensor.read(load, with_clock));
         match &reading {
             // While its driver is updated, built-in graphics must not take its place for good.
@@ -44,8 +49,13 @@ impl GpuMonitor {
             Some(_) => {}
             None => self.reconnect(),
         }
-        let reading = reading.unwrap_or_default();
-        let limits = if reading.built_in { BUILT_IN_LIMITS } else { LIMITS };
+        let mut reading = reading.unwrap_or_default();
+        let mut limits = LIMITS;
+        if reading.built_in {
+            let (graphics, of_chip) = of_cpu();
+            reading = reading.or_from(graphics);
+            limits = of_chip;
+        }
         self.tone = limits.judge(self.tone, reading.celsius);
         GpuReading { history: self.history.record(Instant::now(), reading.celsius), tone: self.tone, ..reading }
     }
@@ -57,5 +67,27 @@ impl GpuMonitor {
         self.tried = Instant::now();
         self.sensor = None;
         self.sensor = GpuSensor::open(self.kind);
+    }
+}
+
+impl GpuReading {
+    /// The card's own driver knows best, and the CPU adds what that leaves out.
+    fn or_from(self, cpu: BuiltInGraphics) -> Self {
+        GpuReading { celsius: self.celsius.or(cpu.celsius), watts: self.watts.or(cpu.watts), ..self }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_cpu_only_adds_what_the_driver_leaves_out() {
+        let cpu = BuiltInGraphics { celsius: Some(58.0), watts: Some(0.2) };
+        let intel = GpuReading { built_in: true, ..Default::default() }.or_from(cpu);
+        assert_eq!((intel.celsius, intel.watts), (Some(58.0), Some(0.2)));
+        let amd = GpuReading { built_in: true, celsius: Some(50.0), watts: Some(3.0), ..Default::default() };
+        let amd = amd.or_from(cpu);
+        assert_eq!((amd.celsius, amd.watts), (Some(50.0), Some(3.0)));
     }
 }

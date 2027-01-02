@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod graphics;
 mod monitor;
 #[cfg(windows)]
 mod registers;
@@ -28,6 +30,14 @@ pub struct Clocks {
 
 fn mean(values: &[f64]) -> Option<f64> {
     (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
+}
+
+/// What a CPU knows about the graphics built into it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BuiltInGraphics {
+    pub celsius: Option<f64>,
+    /// Already part of the CPU's own.
+    pub watts: Option<f64>,
 }
 
 #[derive(Clone, Default, PartialEq)]

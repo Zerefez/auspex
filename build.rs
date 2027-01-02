@@ -23,6 +23,9 @@ fn main() {
                 .manifest_required()
                 .expect("the resources compile");
         }
+        // 0x800 is LOAD_LIBRARY_SEARCH_SYSTEM32. Windows then takes its libraries only from there,
+        // and never a stray copy beside the program, which runs as administrator.
+        println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
         println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
         println!("cargo:rustc-link-arg-bins=/MANIFESTUAC:NO");
         println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{}", folder.join("app.manifest").display());

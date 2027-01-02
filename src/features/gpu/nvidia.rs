@@ -1,7 +1,8 @@
 //! What Windows does not know about an NVIDIA card, or is slow to tell.
 //!
-//! The usual library for this, NVML, takes 20 MB. NVAPI is small and has the load. The
-//! power limit only comes from `nvidia-smi`, which runs once and is gone again.
+//! The usual library for this, NVML, takes 20 MB. NVAPI is small and has the load.
+//! Only on laptops where Windows does not know the power, NVML is loaded while the card is awake.
+//! The power limit only comes from `nvidia-smi`, which runs once and is gone again.
 
 use super::card::Slot;
 use crate::platform::{paths, Library};
@@ -95,9 +96,8 @@ unsafe fn numbered<F: Copy>(find: Find, number: u32) -> Option<F> {
 /// The watts that Windows calls 100 %.
 pub fn full_power(slot: Slot, share: f64) -> Option<f64> {
     const NO_WINDOW: u32 = 0x0800_0000;
-    let Slot(bus, device, function) = slot;
     let output = Command::new(paths::system_folder().join("nvidia-smi.exe"))
-        .arg(format!("--id=0000:{bus:02x}:{device:02x}.{function}"))
+        .arg(format!("--id={}", slot.address()))
         .args(["--query-gpu=power.draw,power.limit,power.default_limit", "--format=csv,noheader,nounits"])
         .creation_flags(NO_WINDOW)
         .output()

@@ -57,8 +57,8 @@ impl Power<'_> {
         CPU_MAX_WATTS + self.gpu.max_watts.unwrap_or(GPU_MAX_WATTS)
     }
 
-    fn part(&self, name: &'static str, watts: Option<f64>, color: Color) -> Part {
-        Part { name, value: number(watts, 0, " W"), fill: fraction(watts, self.most()), color }
+    fn part(&self, name: &'static str, watts: Option<f64>, value: String, color: Color) -> Part {
+        Part { name, value, fill: fraction(watts, self.most()), color }
     }
 }
 
@@ -81,7 +81,10 @@ impl Section for Power<'_> {
         let p = background(c, y, size::PANEL_WIDTH, HEIGHT, Tone::Cool);
         value_with_note(c, y + 36.0, "Power", &number(self.total(), 0, " W"), "CPU + GPU", &p);
         let colors = c.colors();
-        let parts = [self.part("CPU", self.cpu.watts, colors.ink), self.part("GPU", self.gpu.watts, colors.second)];
+        let parts = [
+            self.part("CPU", self.cpu.watts, number(self.cpu.watts, 0, " W"), colors.ink),
+            self.part("GPU", self.gpu.watts, self.gpu.watts_text(), colors.second),
+        ];
         stacked(c, y + 51.0, &parts);
         let whole = self.whole_system().map_or(MISSING.into(), |watts| format!("~{watts:.0} W"));
         value_with_note(c, y + 114.0, "Whole system", &whole, "estimate", &p);

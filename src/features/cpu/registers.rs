@@ -1,6 +1,6 @@
-//! Turns raw Ryzen register values into numbers.
+//! Turns raw register values of Ryzen and Intel chips into numbers.
 //!
-//! Layouts follow AMD's manuals, the Linux k10temp driver and LibreHardwareMonitor.
+//! Layouts follow the manuals of AMD and Intel, the Linux k10temp driver and LibreHardwareMonitor.
 //! A value that cannot be real becomes `None`, so it is shown as missing.
 
 fn plausible(celsius: f64) -> Option<f64> {
@@ -50,6 +50,53 @@ pub fn intel_max_celsius(raw: u64) -> Option<f64> {
     Some(((raw >> 16) & 0xFF) as f64).filter(|celsius| (60.0..=120.0).contains(celsius))
 }
 
+/// How an Intel chip tells the temperature of its graphics, from volume 2 of its datasheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GraphicsTemperature {
+    /// `PP1_TEMPERATURE`, in degrees.
+    Plain,
+    /// `THERM_STATUS_GT`, which counts down from the highest temperature of the chip.
+    BelowMax,
+}
+
+impl GraphicsTemperature {
+    /// Only chips where Intel documents it, since another one may keep anything there.
+    pub fn of(model: u32) -> Option<Self> {
+        match model {
+            // 7th to 10th generation, up to Comet Lake.
+            0x8E | 0x9E | 0xA5 | 0xA6 => Some(GraphicsTemperature::Plain),
+            // 11th generation: Tiger Lake and Rocket Lake.
+            0x8C | 0x8D | 0xA7 => Some(GraphicsTemperature::BelowMax),
+            // 12th to 14th generation: Alder Lake and Raptor Lake.
+            0x97 | 0x9A | 0xB7 | 0xBA | 0xBF => Some(GraphicsTemperature::BelowMax),
+            // Core Ultra: Meteor Lake, Arrow Lake and Lunar Lake.
+            0xAA | 0xC6 | 0xBD => Some(GraphicsTemperature::BelowMax),
+            _ => None,
+        }
+    }
+
+    pub fn address(self) -> u64 {
+        match self {
+            GraphicsTemperature::Plain => 0x5980,
+            GraphicsTemperature::BelowMax => 0x59C0,
+        }
+    }
+
+    pub fn celsius(self, raw: u32, max_celsius: f64) -> Option<f64> {
+        const IS_VALID: u32 = 1 << 31;
+        if raw == u32::MAX {
+            return None;
+        }
+        match self {
+            GraphicsTemperature::Plain => Some(f64::from(raw & 0xFF)).filter(|celsius| *celsius > 0.0),
+            GraphicsTemperature::BelowMax => {
+                (raw & IS_VALID != 0).then_some(max_celsius - f64::from((raw >> 16) & 0xFF))
+            }
+        }
+        .and_then(plausible)
+    }
+}
+
 /// The clock an Intel core runs at, in steps of 100 MHz.
 pub fn intel_megahertz(raw: u64) -> Option<f64> {
     Some(((raw >> 8) & 0xFF) as f64 * 100.0).filter(|megahertz| (100.0..8000.0).contains(megahertz))
@@ -74,10 +121,11 @@ pub fn requested_megahertz(family: u32, raw: u64) -> Option<f64> {
 /// (family, model) from CPUID leaf 1.
 pub fn family_model(eax: u32) -> (u32, u32) {
     let (family, model) = ((eax >> 8) & 0xF, (eax >> 4) & 0xF);
-    if family == 0xF {
-        (family + ((eax >> 20) & 0xFF), ((eax >> 12) & 0xF0) | model)
-    } else {
-        (family, model)
+    let long_model = ((eax >> 12) & 0xF0) | model;
+    match family {
+        0xF => (family + ((eax >> 20) & 0xFF), long_model),
+        0x6 => (family, long_model),
+        _ => (family, model),
     }
 }
 
@@ -115,6 +163,27 @@ mod tests {
         assert_eq!(intel_max_celsius(0), None);
         assert_eq!(intel_megahertz(0x1F2A_0000_3500), Some(5300.0));
         assert_eq!(intel_megahertz(0), None);
+    }
+
+    #[test]
+    fn graphics_in_an_intel_chip_have_their_own_temperature() {
+        use GraphicsTemperature::*;
+        assert_eq!(BelowMax.celsius(0x8829_0000, 100.0), Some(59.0));
+        assert_eq!(BelowMax.celsius(0x0829_0000, 100.0), None, "the chip says it is not valid");
+        assert_eq!(BelowMax.celsius(0x0800_0000, 100.0), None, "what it holds before the first value");
+        assert_eq!(BelowMax.celsius(u32::MAX, 100.0), None);
+        assert_eq!(Plain.celsius(0x2F, 100.0), Some(47.0));
+        assert_eq!(Plain.celsius(0, 100.0), None);
+        assert_eq!(Plain.celsius(u32::MAX, 100.0), None);
+    }
+
+    #[test]
+    fn an_intel_chip_is_known_by_its_whole_model() {
+        let of = |eax| GraphicsTemperature::of(family_model(eax).1);
+        assert_eq!(family_model(0x0008_06D1), (0x6, 0x8D), "Core i9-11900H");
+        assert_eq!(of(0x0008_06D1), Some(GraphicsTemperature::BelowMax));
+        assert_eq!(of(0x0009_06ED), Some(GraphicsTemperature::Plain), "Core i9-9900K");
+        assert_eq!(of(0x0003_06C3), None, "Core i7-4770K, for which nothing is documented");
     }
 
     #[test]

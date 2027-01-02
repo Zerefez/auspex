@@ -1,7 +1,7 @@
 //! Reads the CPU through what the Linux kernel offers every user. Nothing here changes a
 //! clock, voltage or limit.
 
-use super::{mean, Clocks, HIGHEST_MEGAHERTZ};
+use super::{mean, BuiltInGraphics, Clocks, HIGHEST_MEGAHERTZ};
 use crate::platform::{sysfs, Hwmon};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -83,6 +83,11 @@ impl CpuSensor {
     /// The counters are for the whole chip, with its built-in graphics.
     pub fn cores_only(&self) -> bool {
         false
+    }
+
+    /// Nothing, since only administrators may read it. The driver of AMD's tells its own.
+    pub fn graphics(&mut self) -> BuiltInGraphics {
+        BuiltInGraphics::default()
     }
 
     /// Percent since the previous call, over all processors.
