@@ -5,14 +5,14 @@ use crate::design_system::components::{
     background, heading, on_push_button, push_button, segment_at, segments, switch, Pick, Push,
 };
 use crate::design_system::tokens::{size, text};
-use crate::design_system::{Canvas, Theme, Tone, Zoom};
+use crate::design_system::{Canvas, Side, Theme, Tone, Zoom};
 use crate::features::startup;
 use crate::features::update::{Status, Version};
 use tiny_skia::Pixmap;
 
 const RIGHT: f32 = size::PANEL_WIDTH - size::MARGIN;
 
-const ROW: f32 = 40.0;
+const ROW: f32 = 36.0;
 const GROUP_TITLE: f32 = 42.0;
 const GROUP_END: f32 = 8.0;
 const ABOUT_ROW: f32 = 52.0;
@@ -25,9 +25,12 @@ const fn group_height(rows: usize) -> f32 {
 
 const GENERAL: f32 = HEADER;
 const STARTUP_ROW: f32 = GENERAL + GROUP_TITLE;
-const THEME_ROW: f32 = STARTUP_ROW + ROW;
+const FULL_SCREEN_ROW: f32 = STARTUP_ROW + ROW;
+const SIDE_ROW: f32 = FULL_SCREEN_ROW + ROW;
+const THEME_ROW: f32 = SIDE_ROW + ROW;
 const ZOOM_ROW: f32 = THEME_ROW + ROW;
-const TELEMETRY: f32 = GENERAL + group_height(3);
+const GENERAL_HEIGHT: f32 = group_height(5);
+const TELEMETRY: f32 = GENERAL + GENERAL_HEIGHT;
 
 /// Where a row of choices starts, so that it ends at `RIGHT`.
 const fn choices_left(count: usize) -> f32 {
@@ -102,6 +105,12 @@ pub fn button_at(snapshot: &Snapshot, update: Status, x: f32, y: f32) -> Option<
     if in_row(STARTUP_ROW) {
         return Some(Button::StartWithWindows);
     }
+    if in_row(FULL_SCREEN_ROW) {
+        return Some(Button::OverFullScreen);
+    }
+    if in_row(SIDE_ROW) {
+        return choice_at(&Side::ALL, x).map(Button::Side);
+    }
     if in_row(THEME_ROW) {
         return choice_at(&Theme::ALL, x).map(Button::Theme);
     }
@@ -126,9 +135,12 @@ pub fn draw(snapshot: &Snapshot, style: Style) -> Pixmap {
     let mut c = Canvas::new(size::PANEL_WIDTH, height(snapshot), style.scale, style.theme);
     header::draw_page(&mut c, "Settings", style);
 
-    group(&mut c, GENERAL, group_height(3), "General", "");
+    group(&mut c, GENERAL, GENERAL_HEIGHT, "General", "");
     label(&mut c, STARTUP_ROW, startup::NAME);
     switch(&mut c, RIGHT, STARTUP_ROW + ROW / 2.0, style.starts_with_windows, false);
+    label(&mut c, FULL_SCREEN_ROW, "Show over full-screen apps");
+    switch(&mut c, RIGHT, FULL_SCREEN_ROW + ROW / 2.0, style.over_full_screen, false);
+    choices(&mut c, SIDE_ROW, "Screen edge", &Side::ALL, Side::name, style.side);
     choices(&mut c, THEME_ROW, "Theme", &Theme::ALL, Theme::name, style.theme);
     choices(&mut c, ZOOM_ROW, "Size", &Zoom::ALL, Zoom::name, style.zoom);
 
@@ -187,6 +199,10 @@ mod tests {
         for has_built_in_gpu in [false, true] {
             let s = Snapshot { has_built_in_gpu, ..Default::default() };
             assert_eq!(button_at(&s, Status::Latest, 100.0, STARTUP_ROW + 20.0), Some(Button::StartWithWindows));
+            assert_eq!(button_at(&s, Status::Latest, 100.0, FULL_SCREEN_ROW + 20.0), Some(Button::OverFullScreen));
+            for (x, side) in [(choices_left(2) + 5.0, Side::Left), (RIGHT - 5.0, Side::Right)] {
+                assert_eq!(button_at(&s, Status::Latest, x, SIDE_ROW + 20.0), Some(Button::Side(side)));
+            }
             assert_eq!(
                 button_at(&s, Status::Latest, choices_left(2) + 5.0, THEME_ROW + 20.0),
                 Some(Button::Theme(Theme::Dark))
@@ -205,6 +221,7 @@ mod tests {
     #[test]
     fn nothing_happens_between_the_rows() {
         let s = Snapshot::default();
+        assert_eq!(button_at(&s, Status::Latest, 50.0, SIDE_ROW + 20.0), None);
         assert_eq!(button_at(&s, Status::Latest, 50.0, THEME_ROW + 20.0), None);
         assert_eq!(button_at(&s, Status::Latest, choices_left(3) - 1.0, ZOOM_ROW + 20.0), None);
         assert_eq!(button_at(&s, Status::Latest, RIGHT + 1.0, ZOOM_ROW + 20.0), None);

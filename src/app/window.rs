@@ -379,7 +379,7 @@ impl App {
         self.mouse_inside = false;
         unsafe {
             KillTimer(window, HOVER.0);
-            SetTimer(window, AWAY.0, AWAY.1, None);
+            SetTimer(window, AWAY.0, self.controller.patience().as_millis() as u32, None);
         }
     }
 

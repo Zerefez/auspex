@@ -269,7 +269,7 @@ impl App {
         self.is_mouse_inside = false;
         self.hover_ends = None;
         self.away_ends = match &self.popup {
-            None => Some(Instant::now() + AWAY),
+            None => Some(Instant::now() + self.controller.patience()),
             Some(popup) => popup.is_menu().then(|| Instant::now() + MENU_AWAY),
         };
     }

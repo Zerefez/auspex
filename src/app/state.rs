@@ -8,6 +8,10 @@ pub const HOVER: Duration = Duration::from_millis(120);
 /// How long the mouse is gone before the widget hides.
 pub const AWAY: Duration = Duration::from_millis(600);
 
+/// The same after the user has sent an open page to the other screen edge, so that the mouse
+/// can follow it there.
+pub const FOLLOW: Duration = Duration::from_secs(3);
+
 /// What the user did, after hovering and clicking have been told apart.
 #[derive(Clone, Copy, Debug)]
 pub enum Action {

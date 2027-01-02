@@ -189,6 +189,7 @@ fn main() {
                             zoom: Zoom::default(),
                             shown,
                             starts_with_windows: flag,
+                            over_full_screen: flag,
                             installing: *name == "missing",
                             update: match *name {
                                 "cool" => Status::Latest,

@@ -26,7 +26,7 @@ PawnIO has no 32-bit version, and its sensors don't work on ARM. There, Zervitor
 | Click | Open the full panel |
 | Click the pin | Keep the panel open |
 | Click the RAM, or right-click and pick Programs | See what each program costs, and pause or close it |
-| Click the sliders, or right-click and pick Settings | Start with Windows, choose a dark or light theme and a small, medium or large size, pick which readings to show, see the version, update, restart, uninstall |
+| Click the sliders, or right-click and pick Settings | Start with Windows, show it over full-screen apps, pick the left or right screen edge, choose a dark or light theme and a small, medium or large size, pick which readings to show, see the version, update, restart, uninstall |
 | Drag up or down | Move the widget along the edge |
 | Right-click the widget or its icon by the clock | Open programs or settings, change edge, start with Windows, restart, quit |
 
@@ -34,7 +34,7 @@ The last reading can't be turned off. A reading that is off still warns in the p
 
 Colour shows status: teal is normal, orange is warm, and a filled red block is too hot. The CPU turns orange at 76 °C and red at 89 °C, the GPU at 76 and 85 °C (built-in graphics at 76 and 89 °C), and RAM at 80 and 92 %.
 
-The widget disappears while a full-screen app is in front, so it can't slow a game down. The menu can turn that off.
+The widget disappears while a full-screen app is in front, so it can't slow a game down. Turn on **Show over full-screen apps** in Settings or the menu to change that.
 
 It follows the display scaling of Windows, and gets smaller if the screen is too low for it, as on some laptops.
 

@@ -15,6 +15,17 @@ pub enum Side {
     Right,
 }
 
+impl Side {
+    pub const ALL: [Side; 2] = [Side::Left, Side::Right];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Side::Left => "Left",
+            Side::Right => "Right",
+        }
+    }
+}
+
 /// A picture with basic shapes. Positions are in design pixels; `scale` turns
 /// them into screen pixels (1.0 at 100 % display scaling).
 pub struct Canvas {

@@ -37,6 +37,7 @@ mod tests {
             zoom: Zoom::default(),
             shown: Shown::default(),
             starts_with_windows: false,
+            over_full_screen: false,
             installing: false,
             update: Status::Unknown,
             first_row: 0,

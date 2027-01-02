@@ -144,7 +144,7 @@ All of them also remove the settings, and let the programs you closed start by t
 
 ## Good to know
 
-- **Settings** has the theme, the size, which numbers to show, starting with Windows, updates, and uninstalling.
+- **Settings** has the theme, the size, the screen edge, which numbers to show, starting with Windows, showing it over full-screen apps, updates, and uninstalling.
 - Zervitor only reads your hardware. It never changes clocks, voltages or fan speeds.
 - On Windows, it uses PawnIO (a modern, signed driver) instead of WinRing0, which Windows Defender flags on older monitoring tools.
 - No account, no ads, no tracking.

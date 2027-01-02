@@ -54,6 +54,8 @@ pub enum Button {
     /// Installs the driver, or asks for the permission.
     GetMissing,
     StartWithWindows,
+    OverFullScreen,
+    Side(Side),
     Theme(Theme),
     Zoom(Zoom),
     Reading(Reading),
@@ -87,6 +89,7 @@ pub struct Style {
     pub zoom: Zoom,
     pub shown: Shown,
     pub starts_with_windows: bool,
+    pub over_full_screen: bool,
     /// The driver is being installed right now, or Linux asks for the password.
     pub installing: bool,
     pub update: update::Status,
@@ -151,6 +154,7 @@ mod tests {
             zoom: Zoom::default(),
             shown,
             starts_with_windows: false,
+            over_full_screen: false,
             installing: false,
             update: update::Status::Unknown,
             first_row: 0,

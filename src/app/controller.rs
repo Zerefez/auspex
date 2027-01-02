@@ -7,7 +7,7 @@ use super::press::Press;
 use super::sampler::{Sampler, Wanted};
 use super::settings::Settings;
 use super::stage::Stage;
-use super::state::{Action, State};
+use super::state::{Action, State, AWAY, FOLLOW};
 use crate::design_system::tokens::size;
 #[cfg(target_os = "linux")]
 use crate::design_system::Theme;
@@ -20,6 +20,7 @@ use crate::platform::{process, Host};
 use crate::widget::{self, button_at, Button, Reading, Snapshot, Style, View};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 /// Turns what the user does and what the sensors read into pictures on the stage.
 pub struct Controller {
@@ -34,6 +35,8 @@ pub struct Controller {
     press: Option<Press>,
     /// The panel's top edge, kept in place while the user goes between pages.
     held_top: Option<i32>,
+    /// The page has just jumped to the other screen edge, away from the mouse.
+    has_jumped: bool,
     /// Asking Windows is slow, so this is only read when it can have changed.
     starts_with_windows: bool,
     driver_setup: Option<JoinHandle<std::io::Result<()>>>,
@@ -58,6 +61,7 @@ impl Controller {
             is_covered: false,
             press: None,
             held_top: None,
+            has_jumped: false,
             starts_with_windows: false,
             driver_setup: None,
             updater: Updater::new(),
@@ -174,6 +178,7 @@ impl Controller {
             zoom: self.settings.zoom,
             shown: self.settings.shown,
             starts_with_windows: self.starts_with_windows,
+            over_full_screen: self.settings.over_full_screen,
             installing: self.driver_setup.is_some(),
             update: self.updater.status(),
             first_row: self.first_row,
@@ -282,6 +287,17 @@ impl Controller {
                 return Ok(());
             }
             Some(Button::StartWithWindows) => return self.switch_startup(),
+            Some(Button::OverFullScreen) => {
+                self.switch_over_full_screen();
+                return Ok(());
+            }
+            Some(Button::Side(side)) => {
+                if side != self.settings.side {
+                    self.move_to(side);
+                    self.has_jumped = true;
+                }
+                return Ok(());
+            }
             Some(Button::Wish(row, wish)) => {
                 self.tell_about(row, |key| Command::Pick(key, wish));
                 return Ok(());
@@ -449,12 +465,10 @@ impl Controller {
             Choice::ShowOrHide => self.act(Action::Toggled),
             Choice::Programs => self.act(Action::AskedForPrograms),
             Choice::Settings => self.act(Action::AskedForSettings),
-            Choice::LeftEdge => self.switch_side(),
-            Choice::OverFullScreen => {
-                self.settings.over_full_screen ^= true;
-                self.refresh();
-                self.save_settings();
+            Choice::LeftEdge => {
+                self.move_to(if self.settings.side == Side::Left { Side::Right } else { Side::Left });
             }
+            Choice::OverFullScreen => self.switch_over_full_screen(),
             Choice::StartWithWindows => return self.switch_startup(),
             Choice::Restart => self.restart(),
             Choice::Quit => {}
@@ -467,8 +481,23 @@ impl Controller {
         (self.tell)(Message::Restart);
     }
 
-    fn switch_side(&mut self) {
-        self.settings.side = if self.settings.side == Side::Left { Side::Right } else { Side::Left };
+    /// How long the widget waits for a mouse that has just left it.
+    pub fn patience(&mut self) -> Duration {
+        if std::mem::take(&mut self.has_jumped) {
+            FOLLOW
+        } else {
+            AWAY
+        }
+    }
+
+    fn switch_over_full_screen(&mut self) {
+        self.settings.over_full_screen ^= true;
+        self.refresh();
+        self.save_settings();
+    }
+
+    fn move_to(&mut self, side: Side) {
+        self.settings.side = side;
         self.draw();
         self.stage.show(self.spot());
         self.save_settings();
